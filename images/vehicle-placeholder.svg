@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" role="img" aria-label="Two-wheel vehicle illustration">
+  <rect width="900" height="600" fill="#eaf2ff"/>
+  <circle cx="292" cy="390" r="86" fill="none" stroke="#2563eb" stroke-width="18"/>
+  <circle cx="622" cy="390" r="86" fill="none" stroke="#2563eb" stroke-width="18"/>
+  <path d="M292 390 389 260l91 130H292l61-89h139l62 89m-172-130h82m-34 0 28-44h70l27 44m-22 0 36 130m-258-130h63l43 50" fill="none" stroke="#0f172a" stroke-linecap="round" stroke-linejoin="round" stroke-width="18"/>
+  <circle cx="480" cy="390" r="19" fill="#38bdf8"/>
+</svg>

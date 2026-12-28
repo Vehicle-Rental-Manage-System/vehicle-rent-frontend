@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-site-root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>Compare Vehicles | Vehicle Rental</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+  <link href="../css/style.css" rel="stylesheet">
+  <link href="../css/header.css" rel="stylesheet">
+  <link href="../css/vehicles.css" rel="stylesheet">
+</head>
+<body>
+  <div data-site-header></div>
+  <main id="main-content" data-compare-page>
+    <section class="compare-hero">
+      <div class="vehicles-shell">
+        <span class="eyebrow eyebrow--light">Choose your next ride</span>
+        <h1>Compare Your Rides</h1>
+        <p>Review prices, deposits, availability, and key details side by side before you decide.</p>
+      </div>
+    </section>
+    <section class="compare-section vehicles-shell" aria-label="Vehicle comparison">
+      <p class="compare-alert" data-compare-alert role="alert" hidden></p>
+      <div class="compare-empty" data-compare-empty>
+        <img src="../images/compare-empty.svg" alt="" width="320" height="220">
+        <span class="eyebrow">Your shortlist starts here</span>
+        <h2>No rides selected yet</h2>
+        <p>Add motorcycles to compare with motorcycles, or bicycles to compare with bicycles. Your selection stays saved in this browser.</p>
+        <a class="button" href="vehicles.html"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Browse Vehicles</a>
+      </div>
+      <div class="compare-results" data-compare-results hidden>
+        <div class="compare-results__heading">
+          <div>
+            <span class="eyebrow">Side-by-side comparison</span>
+            <h2>Your selected rides</h2>
+          </div>
+          <a class="button button--outline" href="vehicles.html">Browse Vehicles</a>
+        </div>
+        <p class="compare-feedback" data-compare-feedback role="status" aria-live="polite" hidden></p>
+        <div class="compare-cards" data-compare-cards></div>
+        <section class="compare-table-section" aria-labelledby="compare-table-title">
+          <div class="compare-table-section__heading">
+            <h2 id="compare-table-title">Specifications at a glance</h2>
+            <p>Scroll horizontally on smaller screens to see every selected ride.</p>
+          </div>
+          <div class="compare-table-scroll" tabindex="0" role="region" aria-label="Vehicle specifications comparison table">
+            <table class="compare-table">
+              <caption class="visually-hidden">Side-by-side details for the selected vehicles</caption>
+              <thead data-compare-table-head></thead>
+              <tbody data-compare-table-body></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <div data-site-footer></div>
+  <script type="module" src="../js/main.js"></script>
+</body>
+</html>

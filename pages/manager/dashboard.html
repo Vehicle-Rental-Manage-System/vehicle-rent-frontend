@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en" data-site-root="../../" data-standalone-layout>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>Manager Dashboard | Ridewise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+  <link href="../../css/style.css" rel="stylesheet">
+  <link href="../../css/manager.css" rel="stylesheet">
+</head>
+<body class="manager-page">
+  <div class="manager-layout" data-manager-dashboard>
+    <button class="manager-sidebar-scrim" type="button" aria-label="Close manager navigation" data-manager-scrim hidden></button>
+    <aside class="manager-sidebar" id="manager-sidebar">
+      <a class="manager-brand" href="../../index.html" aria-label="Ridewise home">
+        <span class="manager-brand__mark"><i class="fa-solid fa-person-biking" aria-hidden="true"></i></span>
+        <span>ridewise<span>.</span><small>MANAGER CONSOLE</small></span>
+      </a>
+      <nav class="manager-nav" aria-label="Manager dashboard navigation">
+        <span class="manager-nav__label">MANAGEMENT</span>
+        <a href="#overview" data-manager-nav="overview"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i> Overview</a>
+        <a href="#analytics" data-manager-nav="analytics"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Analytics &amp; reports</a>
+        <a href="#vehicles" data-manager-nav="vehicles"><i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Vehicles</a>
+        <a href="#reservations" data-manager-nav="reservations"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Reservations</a>
+        <a href="#payments" data-manager-nav="payments"><i class="fa-regular fa-credit-card" aria-hidden="true"></i> Payments</a>
+        <a href="#staff" data-manager-nav="staff"><i class="fa-solid fa-users-gear" aria-hidden="true"></i> Staff</a>
+        <a href="#customers" data-manager-nav="customers"><i class="fa-regular fa-address-card" aria-hidden="true"></i> Customers</a>
+        <a href="#policies" data-manager-nav="policies"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Pricing &amp; policies</a>
+        <span class="manager-nav__label manager-nav__label--account">ACCOUNT</span>
+        <a href="#profile" data-manager-nav="profile"><i class="fa-regular fa-user" aria-hidden="true"></i> My profile</a>
+      </nav>
+      <div class="manager-sidebar__bottom">
+        <span class="manager-sidebar__role"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Manager access</span>
+        <button type="button" class="manager-logout" data-manager-logout><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Log out</button>
+        <a class="manager-back-link" href="../../index.html"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to website</a>
+      </div>
+    </aside>
+
+    <div class="manager-main">
+      <header class="manager-topbar">
+        <div class="manager-topbar__heading">
+          <button class="manager-menu-toggle" type="button" aria-label="Open manager navigation" aria-expanded="false" aria-controls="manager-sidebar" data-manager-menu-toggle><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+          <div><span class="manager-topbar__eyebrow">BUSINESS MANAGEMENT</span><h1 data-manager-page-title>Overview</h1></div>
+        </div>
+        <div class="manager-topbar__actions">
+          <span class="manager-api-badge manager-api-badge--demo" data-manager-api-status><span></span> Local demo mode</span>
+          <button class="manager-profile-chip" type="button" data-manager-profile-shortcut>
+            <span class="manager-avatar" data-manager-avatar>--</span>
+            <span><strong data-manager-name>Manager profile</strong><small>Local demo profile</small></span>
+          </button>
+        </div>
+      </header>
+
+      <main class="manager-content">
+        <div class="manager-api-alert" role="status" data-manager-api-alert>
+          <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+          <span><strong>Demo mode · saved only in this browser.</strong> These sample records and actions let you test the dashboard. Local demo staff accounts are not secure authentication and must not be used in production.</span>
+        </div>
+        <div class="manager-toast" role="status" aria-live="polite" data-manager-toast hidden></div>
+
+        <section class="manager-section" id="overview" data-manager-section="overview">
+          <div class="manager-welcome">
+            <div><span class="manager-overline">BUSINESS OVERVIEW · SAMPLE DATA</span><h2 data-manager-welcome>Good day</h2><p data-manager-range-label>Sample figures for this reporting period.</p></div>
+            <label class="manager-period-filter"><span>Reporting period</span><select data-manager-period><option value="month">This month</option><option value="week">This week</option><option value="year">This year</option><option value="custom">Custom dates</option></select></label>
+          </div>
+          <div class="manager-date-range" data-manager-date-range hidden>
+            <label>From <input type="date" name="fromDate"></label><label>To <input type="date" name="toDate"></label>
+            <button class="manager-button manager-button--secondary" type="button" data-apply-date-range>Apply dates</button>
+          </div>
+          <div class="manager-metrics-grid">
+            <article class="manager-metric"><span class="manager-metric__icon manager-metric__icon--blue"><i class="fa-solid fa-dollar-sign" aria-hidden="true"></i></span><span>Total revenue</span><strong data-manager-stat="totalRevenue">—</strong><small data-manager-stat-caption="all-time">All-time paid transactions</small></article>
+            <article class="manager-metric"><span class="manager-metric__icon manager-metric__icon--sky"><i class="fa-solid fa-chart-column" aria-hidden="true"></i></span><span>Monthly revenue</span><strong data-manager-stat="monthlyRevenue">—</strong><small>This month · paid transactions</small></article>
+            <article class="manager-metric"><span class="manager-metric__icon manager-metric__icon--violet"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i></span><span>Rentals in period</span><strong data-manager-stat="totalBookings">—</strong><small data-manager-stat-caption>Demo figures</small></article>
+            <article class="manager-metric"><span class="manager-metric__icon manager-metric__icon--navy"><i class="fa-solid fa-motorcycle" aria-hidden="true"></i></span><span>Total vehicles</span><strong data-manager-stat="totalVehicles">—</strong><small data-manager-stat-caption="fixed">Two-wheel demo fleet</small></article>
+            <article class="manager-metric"><span class="manager-metric__icon manager-metric__icon--green"><i class="fa-regular fa-circle-check" aria-hidden="true"></i></span><span>Available vehicles</span><strong data-manager-stat="availableVehicles">—</strong><small>Current demo fleet</small></article>
+            <article class="manager-metric"><span class="manager-metric__icon manager-metric__icon--amber"><i class="fa-solid fa-road" aria-hidden="true"></i></span><span>Rented vehicles</span><strong data-manager-stat="rentedVehicles">—</strong><small>Current demo fleet</small></article>
+            <article class="manager-metric"><span class="manager-metric__icon manager-metric__icon--teal"><i class="fa-solid fa-users" aria-hidden="true"></i></span><span>Total customers</span><strong data-manager-stat="totalCustomers">—</strong><small>Sample rental contacts</small></article>
+            <article class="manager-metric"><span class="manager-metric__icon manager-metric__icon--red"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i></span><span>Pending reservations</span><strong data-manager-stat="pendingReservations">—</strong><small>Current demo reservations</small></article>
+          </div>
+          <article class="manager-panel manager-handover-panel">
+            <div class="manager-panel-heading">
+              <div><h3>Staff pickup &amp; return alerts</h3><small data-handover-alert-count>No handover activity yet</small></div>
+              <button class="manager-button manager-button--secondary" type="button" data-export-handover><i class="fa-solid fa-file-csv" aria-hidden="true"></i> Export CSV for Google Sheets</button>
+            </div>
+            <p class="manager-handover-warning">Demo records are stored only in this browser. Do not enter or export real identity-card details.</p>
+            <div class="manager-handover-alerts" data-handover-alerts></div>
+          </article>
+        </section>
+
+        <section class="manager-section" id="analytics" data-manager-section="analytics">
+          <div class="manager-section-heading"><div><span class="manager-overline">PERFORMANCE</span><h2>Analytics &amp; reports</h2><p>Explore sample revenue, rental status, and vehicle category trends.</p></div><button class="manager-button manager-button--secondary" type="button" data-manager-action="load-report"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh reports</button></div>
+          <div class="manager-chart-grid">
+            <article class="manager-panel manager-chart-panel"><div class="manager-panel-heading"><div><h3>Revenue trend</h3><small>Last six months · demo data</small></div><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></div><div class="manager-chart-empty" data-chart="daily"><i class="fa-solid fa-chart-area" aria-hidden="true"></i><strong>Loading sample report</strong><span>Sample transactions only.</span></div></article>
+            <article class="manager-panel manager-chart-panel"><div class="manager-panel-heading"><div><h3>Monthly revenue</h3><small>Current year · demo data</small></div><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></div><div class="manager-chart-empty" data-chart="monthly"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><strong>Loading sample report</strong><span>Sample transactions only.</span></div></article>
+            <article class="manager-panel manager-chart-panel"><div class="manager-panel-heading"><div><h3>Rental statistics</h3><small>Reservations by status</small></div><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></div><div class="manager-chart-empty" data-chart="bookings"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i><strong>Loading sample report</strong><span>Counts update when you change reservation status.</span></div></article>
+            <article class="manager-panel manager-chart-panel"><div class="manager-panel-heading"><div><h3>Vehicle category performance</h3><small>Completed sample rentals</small></div><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></div><div class="manager-chart-empty" data-chart="categories"><i class="fa-solid fa-chart-bar" aria-hidden="true"></i><strong>Loading sample report</strong><span>Category totals update with completed demo rentals.</span></div></article>
+          </div>
+          <div class="manager-panel manager-popular-panel">
+            <div class="manager-panel-heading"><div><h3>Most rented rides</h3><small>Rankings from completed sample rentals</small></div></div>
+            <div class="manager-popular-grid"><div><h4><i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Motorcycles</h4><div class="manager-empty-inline" data-popular="motorcycle">Loading sample ranking</div></div><div><h4><i class="fa-solid fa-bicycle" aria-hidden="true"></i> Bicycles</h4><div class="manager-empty-inline" data-popular="bicycle">Loading sample ranking</div></div></div>
+          </div>
+        </section>
+
+        <section class="manager-section" id="vehicles" data-manager-section="vehicles">
+          <div class="manager-section-heading"><div><span class="manager-overline">FLEET</span><h2>Vehicle management</h2><p>Manage motorcycles, electric motorcycles, bicycles, and electric bicycles.</p></div><button class="manager-button" type="button" data-open-dialog="vehicle-dialog"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add vehicle</button></div>
+          <article class="manager-panel">
+            <div class="manager-table-toolbar">
+              <label class="manager-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search vehicle name, brand, or model" aria-label="Search vehicles" data-manager-search="vehicles"></label>
+              <label class="manager-select-filter"><span>Category</span><select data-manager-filter="vehicle-category"><option value="">All two-wheelers</option><option value="motorcycle">Motorcycle</option><option value="electric-motorcycle">Electric motorcycle</option><option value="bicycle">Bicycle</option><option value="electric-bicycle">Electric bicycle</option></select></label>
+              <label class="manager-select-filter"><span>Status</span><select data-manager-filter="vehicle-status"><option value="">All statuses</option><option>Available</option><option>Unavailable</option><option>Maintenance</option><option>Damaged</option></select></label>
+            </div>
+            <div class="manager-table-wrap"><table class="manager-table"><thead><tr><th>Vehicle</th><th>Category</th><th>Daily price</th><th>Deposit</th><th>Status</th><th>Actions</th></tr></thead><tbody data-manager-table="vehicles"></tbody></table></div>
+            <div class="manager-empty-state" data-manager-empty="vehicles" hidden><i class="fa-solid fa-motorcycle" aria-hidden="true"></i><strong>No matching vehicles</strong><span>Try another search or filter.</span></div>
+          </article>
+        </section>
+
+        <section class="manager-section" id="reservations" data-manager-section="reservations">
+          <div class="manager-section-heading"><div><span class="manager-overline">RENTALS</span><h2>Reservation management</h2><p>Monitor upcoming, active, overdue, and completed rentals.</p></div><button class="manager-button manager-button--secondary" type="button" data-manager-action="load-reservations"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button></div>
+          <article class="manager-panel">
+            <div class="manager-table-toolbar">
+              <label class="manager-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search rental ID or customer" aria-label="Search reservations" data-manager-search="reservations"></label>
+              <label class="manager-select-filter"><span>Status</span><select data-manager-filter="reservation-status"><option value="">All statuses</option><option>Pending</option><option>Confirmed</option><option>Active Rental</option><option>Overdue</option><option>Completed</option><option>Rejected</option><option>Cancelled</option></select></label>
+            </div>
+            <div class="manager-table-wrap"><table class="manager-table"><thead><tr><th>Rental</th><th>Customer</th><th>Vehicle</th><th>Rental period</th><th>Status</th><th>Actions</th></tr></thead><tbody data-manager-table="reservations"></tbody></table></div>
+            <div class="manager-empty-state" data-manager-empty="reservations" hidden><i class="fa-regular fa-calendar-xmark" aria-hidden="true"></i><strong>No matching reservations</strong><span>Try another search or status.</span></div>
+          </article>
+        </section>
+
+        <section class="manager-section" id="payments" data-manager-section="payments">
+          <div class="manager-section-heading"><div><span class="manager-overline">FINANCE</span><h2>Payment management</h2><p>Review rental payments, deposits, additional charges, and refunds.</p></div><button class="manager-button manager-button--secondary" type="button" data-manager-action="load-payments"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh payments</button></div>
+          <article class="manager-panel">
+            <div class="manager-table-toolbar">
+              <label class="manager-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search payment or rental" aria-label="Search payments" data-manager-search="payments"></label>
+              <label class="manager-select-filter"><span>Payment type</span><select data-manager-filter="payment-type"><option value="">All payment types</option><option>Rental payment</option><option>Return settlement</option><option>Security deposit</option><option>Additional charge</option><option>Refund</option></select></label>
+              <label class="manager-select-filter"><span>Status</span><select data-manager-filter="payment-status"><option value="">All statuses</option><option>Pending</option><option>Paid</option><option>Partially Refunded</option><option>Refunded</option><option>Failed</option></select></label>
+            </div>
+            <div class="manager-table-wrap"><table class="manager-table"><thead><tr><th>Payment</th><th>Rental</th><th>Customer</th><th>Type</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead><tbody data-manager-table="payments"></tbody></table></div>
+            <div class="manager-empty-state" data-manager-empty="payments" hidden><i class="fa-regular fa-credit-card" aria-hidden="true"></i><strong>No matching payments</strong><span>Try another search or payment filter.</span></div>
+          </article>
+        </section>
+
+        <section class="manager-section" id="staff" data-manager-section="staff">
+          <div class="manager-section-heading"><div><span class="manager-overline">TEAM</span><h2>Staff management</h2><p>Manage staff accounts, roles, status, and activity.</p></div><button class="manager-button" type="button" data-open-dialog="staff-dialog"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Create staff account</button></div>
+          <article class="manager-panel">
+            <div class="manager-table-toolbar"><label class="manager-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search staff name or email" aria-label="Search staff" data-manager-search="staff"></label><label class="manager-select-filter"><span>Role</span><select data-manager-filter="staff-role"><option value="">All roles</option><option>Staff</option><option>Manager</option></select></label><label class="manager-select-filter"><span>Status</span><select data-manager-filter="staff-status"><option value="">All statuses</option><option>Active</option><option>Inactive</option></select></label></div>
+            <div class="manager-table-wrap"><table class="manager-table"><thead><tr><th>Staff member</th><th>Contact</th><th>Role</th><th>Account status</th><th>Activity</th><th>Actions</th></tr></thead><tbody data-manager-table="staff"></tbody></table></div>
+            <div class="manager-empty-state" data-manager-empty="staff" hidden><i class="fa-solid fa-users-gear" aria-hidden="true"></i><strong>No matching staff</strong><span>Try another search or filter.</span></div>
+          </article>
+        </section>
+
+        <section class="manager-section" id="customers" data-manager-section="customers">
+          <div class="manager-section-heading"><div><span class="manager-overline">CUSTOMER CARE</span><h2>Customer management</h2><p>Search registered customers and review their rental and payment history.</p></div></div>
+          <article class="manager-panel">
+            <div class="manager-table-toolbar"><label class="manager-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search name, email, or phone" aria-label="Search customers" data-manager-search="customers"></label></div>
+            <div class="manager-table-wrap"><table class="manager-table"><thead><tr><th>Customer</th><th>Contact</th><th>Rentals</th><th>Payments</th><th>Actions</th></tr></thead><tbody data-manager-table="customers"></tbody></table></div>
+            <div class="manager-empty-state" data-manager-empty="customers" hidden><i class="fa-regular fa-address-card" aria-hidden="true"></i><strong>No matching customers</strong><span>Try another name, email, or phone number.</span></div>
+          </article>
+        </section>
+
+        <section class="manager-section" id="policies" data-manager-section="policies">
+          <div class="manager-section-heading"><div><span class="manager-overline">BUSINESS RULES</span><h2>Pricing &amp; rental policies</h2><p>Manage rental prices, deposits, additional charges, and return policies.</p></div></div>
+          <article class="manager-panel manager-policy-panel">
+            <div class="manager-policy-empty"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div><strong>Editable demo policy settings</strong><p>Sample pricing and rental rules can be changed and saved in this browser. They do not affect live rentals.</p></div><button class="manager-button manager-button--secondary" type="button" data-manager-action="reset-policies">Restore sample values</button></div>
+            <form class="manager-policy-form" data-manager-form="policies">
+              <fieldset><legend>Rental pricing &amp; policies · sample values</legend>
+                <div class="manager-policy-grid">
+                  <label>Default daily rate <input type="number" min="0" step="0.01" name="dailyRate"></label>
+                  <label>Security deposit <input type="number" min="0" step="0.01" name="securityDeposit"></label>
+                  <label>Additional charges <textarea name="additionalCharges" rows="3"></textarea></label>
+                  <label>Return policy <textarea name="returnPolicy" rows="3"></textarea></label>
+                  <label>Damage policy <textarea name="damagePolicy" rows="3"></textarea></label>
+                </div>
+                <button class="manager-button" type="submit">Save policies</button>
+              </fieldset>
+            </form>
+          </article>
+        </section>
+
+        <section class="manager-section" id="profile" data-manager-section="profile">
+          <div class="manager-section-heading"><div><span class="manager-overline">ACCOUNT</span><h2>Manager profile</h2><p>Update your demo profile and profile photo. Changes are saved only in this browser.</p></div></div>
+          <div class="manager-profile-grid">
+            <article class="manager-panel manager-profile-panel">
+              <div class="manager-panel-heading"><h3>Profile information</h3></div>
+              <div class="manager-profile-preview"><img data-manager-profile-preview alt="Manager profile photo preview" hidden><span><strong data-manager-profile-preview-name>Alex Morgan</strong><small data-manager-profile-email>manager.demo@ridewise.test</small></span></div>
+              <form class="manager-profile-form" data-manager-profile-form>
+                <div class="manager-policy-grid">
+                  <label>Full name <input name="name" maxlength="100" autocomplete="name" required></label>
+                  <label>Email address <input name="email" type="email" autocomplete="email" required></label>
+                  <label>Phone <input name="phone" type="tel" autocomplete="tel" required></label>
+                  <label>Profile photo <input name="photoFile" type="file" accept="image/*" data-manager-profile-image><small>Image only · maximum 2 MB</small></label>
+                </div>
+                <div class="manager-profile-actions"><button class="manager-button" type="submit"><i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> Save profile</button><button class="manager-button manager-button--secondary" type="button" data-manager-remove-photo>Remove photo</button></div>
+              </form>
+            </article>
+            <article class="manager-panel manager-profile-panel"><div class="manager-panel-heading"><h3>Security &amp; demo limits</h3></div><p class="manager-muted">Profile edits and team records stay in this browser. This dashboard has no real manager sign-in, password service, or server-side access control. Do not use real personal data or deploy this demo as a production system.</p><p class="manager-muted">Staff demo passwords are stored as salted, slow hashes, but browser-only accounts are still not secure authentication.</p><button class="manager-button manager-button--secondary" type="button" data-manager-action="change-password">Password settings unavailable</button></article>
+          </div>
+        </section>
+
+        <footer class="manager-footer"><span>Ridewise Manager Console</span><span>Local demo records · saved in this browser only</span></footer>
+      </main>
+    </div>
+
+  <dialog class="manager-dialog" id="vehicle-dialog">
+    <form method="dialog" class="manager-dialog__top"><div><span class="manager-overline">FLEET</span><h2>Add vehicle</h2></div><button type="submit" class="manager-dialog__close" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></form>
+    <form data-manager-form="vehicle">
+      <label>Vehicle name <input name="name" maxlength="100" required></label>
+      <label>Category <select name="category" required><option value="">Choose a two-wheel category</option><option value="motorcycle">Motorcycle</option><option value="electric-motorcycle">Electric motorcycle</option><option value="bicycle">Bicycle</option><option value="electric-bicycle">Electric bicycle</option></select></label>
+      <div class="manager-dialog__fields"><label>Daily rental price <input type="number" name="dailyPrice" min="0" step="0.01" required></label><label>Security deposit <input type="number" name="deposit" min="0" step="0.01" required></label></div>
+      <label>Vehicle images <input type="file" name="images" accept="image/*" multiple data-manager-image-preview></label>
+      <div class="manager-image-previews" data-manager-image-previews></div>
+      <button class="manager-button" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add to demo fleet</button>
+      <p class="manager-form-help">This sample vehicle is saved only in this browser.</p>
+    </form>
+  </dialog>
+
+  <dialog class="manager-dialog" id="staff-dialog">
+    <form method="dialog" class="manager-dialog__top"><div><span class="manager-overline">TEAM</span><h2>Create staff account</h2></div><button type="submit" class="manager-dialog__close" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></form>
+    <form data-manager-form="staff">
+      <label>Full name <input name="name" maxlength="100" autocomplete="name" required></label>
+      <label>Email <input name="email" type="email" autocomplete="email" required></label>
+      <label>Phone <input name="phone" type="tel" autocomplete="tel" required></label>
+      <label>Temporary password <input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+      <label>Confirm password <input name="confirmPassword" type="password" minlength="8" autocomplete="new-password" required></label>
+      <p class="manager-form-help">Creates a staff-only local demo account. The staff member can sign in from this browser with this email and password. This is not a secure or production account.</p>
+      <button class="manager-button" type="submit"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Create demo staff account</button>
+    </form>
+  </dialog>
+
+  <dialog class="manager-dialog manager-dialog--history" data-customer-history-dialog aria-labelledby="customer-history-name">
+    <div class="manager-dialog__top">
+      <div><span class="manager-overline">CUSTOMER HISTORY</span><h2 id="customer-history-name" data-customer-history-name></h2></div>
+      <form method="dialog"><button type="submit" class="manager-dialog__close" aria-label="Close customer history"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></form>
+    </div>
+    <div data-customer-history-details></div>
+  </dialog>
+  </div>
+  <script type="module" src="../../js/main.js"></script>
+</body>
+</html>

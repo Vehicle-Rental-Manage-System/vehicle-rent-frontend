@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-site-root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>My Rentals | Vehicle Rental</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+  <link href="../css/style.css" rel="stylesheet">
+  <link href="../css/header.css" rel="stylesheet">
+  <link href="../css/booking.css" rel="stylesheet">
+</head>
+<body>
+  <div data-site-header></div>
+  <main id="main-content" data-my-bookings-page>
+    <section class="bookings-hero">
+      <div class="bookings-shell">
+        <span class="eyebrow eyebrow--light">Your journeys</span>
+        <h1>My Rentals</h1>
+        <p>Review your rental plans, rental details, and payment status in one place.</p>
+      </div>
+    </section>
+    <section class="bookings-shell bookings-content">
+      <div class="booking-stats" aria-label="Rental statistics">
+        <article class="booking-stat">
+          <span class="booking-stat__icon"><i class="fa-solid fa-ticket" aria-hidden="true"></i></span>
+          <span class="booking-stat__label">Total Rentals</span>
+          <strong data-booking-stat="total">—</strong>
+        </article>
+        <article class="booking-stat">
+          <span class="booking-stat__icon booking-stat__icon--sky"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i></span>
+          <span class="booking-stat__label">Upcoming</span>
+          <strong data-booking-stat="upcoming">—</strong>
+        </article>
+        <article class="booking-stat">
+          <span class="booking-stat__icon booking-stat__icon--green"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
+          <span class="booking-stat__label">Completed</span>
+          <strong data-booking-stat="completed">—</strong>
+        </article>
+        <article class="booking-stat">
+          <span class="booking-stat__icon booking-stat__icon--amber"><i class="fa-solid fa-ban" aria-hidden="true"></i></span>
+          <span class="booking-stat__label">Cancelled</span>
+          <strong data-booking-stat="cancelled">—</strong>
+        </article>
+      </div>
+      <div class="bookings-heading">
+        <div>
+          <span class="eyebrow">Your rental history</span>
+          <h2>Rentals</h2>
+        </div>
+        <a class="button button--outline" href="vehicles.html"><i class="fa-solid fa-bicycle" aria-hidden="true"></i> Explore Vehicles</a>
+      </div>
+      <p class="bookings-notice" data-bookings-notice role="status" hidden></p>
+      <p class="bookings-error" data-bookings-error role="alert" hidden></p>
+      <p class="bookings-loading" data-bookings-loading role="status">Loading your rentals…</p>
+      <div class="bookings-empty" data-bookings-empty hidden>
+        <img src="../images/bookings-empty.svg" alt="" width="320" height="220">
+        <h2>You haven't made any rentals yet</h2>
+        <p>Find a motorcycle or bicycle for your next trip, then your rental details will appear here.</p>
+        <a class="button" href="vehicles.html"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Explore Vehicles</a>
+      </div>
+      <div class="booking-list" data-bookings-list aria-live="polite" hidden></div>
+    </section>
+    <dialog class="booking-dialog" data-booking-details-dialog aria-labelledby="booking-details-title">
+      <div class="booking-dialog__header">
+        <div><span class="eyebrow">Rental information</span><h2 id="booking-details-title">Rental Details</h2></div>
+        <button class="booking-dialog__close" type="button" data-close-booking-details aria-label="Close rental details"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div data-booking-details-body></div>
+    </dialog>
+    <dialog class="booking-dialog booking-dialog--confirm" data-cancel-booking-dialog aria-labelledby="cancel-booking-title">
+      <div class="booking-dialog__header">
+        <div><span class="eyebrow">Please confirm</span><h2 id="cancel-booking-title">Cancel this rental?</h2></div>
+        <button class="booking-dialog__close" type="button" data-close-cancel-dialog aria-label="Close cancellation dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <p data-cancel-booking-message></p>
+      <div class="booking-dialog__actions">
+        <button class="button button--outline" type="button" data-close-cancel-dialog>Keep Rental</button>
+        <button class="button booking-button--danger" type="button" data-confirm-cancel>Confirm Cancellation</button>
+      </div>
+    </dialog>
+  </main>
+  <div data-site-footer></div>
+  <script type="module" src="../js/main.js"></script>
+</body>
+</html>

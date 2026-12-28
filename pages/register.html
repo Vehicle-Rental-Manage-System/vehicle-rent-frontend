@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" data-site-root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>Create Account | Vehicle Rental</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+  <link href="../css/style.css" rel="stylesheet">
+  <link href="../css/header.css" rel="stylesheet">
+  <link href="../css/auth.css" rel="stylesheet">
+</head>
+<body>
+  <div data-site-header></div>
+  <main id="main-content" class="login-page register-page" data-register-page>
+    <section class="login-stage" aria-label="Create a customer account">
+      <div class="login-card">
+        <aside class="login-welcome">
+          <span class="login-welcome__mark" aria-hidden="true"><i class="fa-solid fa-person-biking"></i></span>
+          <span class="login-welcome__eyebrow">CUSTOMER ACCOUNT</span>
+          <h1>Ride starts here.</h1>
+          <p>Create your Ridewise account to keep your rentals and rental details together.</p>
+          <div class="login-welcome__decoration" aria-hidden="true"><i class="fa-solid fa-motorcycle"></i></div>
+        </aside>
+        <div class="login-panel">
+          <div class="login-panel__heading">
+            <span class="eyebrow">Join Ridewise</span>
+            <h2>Create your account</h2>
+            <p>Enter your details to get started.</p>
+          </div>
+          <p class="login-notice" data-register-notice role="status" hidden></p>
+          <p class="login-feedback login-feedback--error" data-register-error role="alert" hidden></p>
+          <p class="login-feedback login-feedback--success" data-register-success role="status" hidden></p>
+          <form class="login-form register-form" data-register-form method="post" autocomplete="on">
+            <label class="login-field" for="register-name">
+              <span>Full name</span>
+              <span class="login-field__control">
+                <i class="fa-regular fa-user" aria-hidden="true"></i>
+                <input id="register-name" name="fullName" type="text" autocomplete="name" maxlength="120" placeholder="Your full name" required>
+              </span>
+            </label>
+            <label class="login-field" for="register-email">
+              <span>Email address</span>
+              <span class="login-field__control">
+                <i class="fa-regular fa-envelope" aria-hidden="true"></i>
+                <input id="register-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+              </span>
+            </label>
+            <label class="login-field" for="register-phone">
+              <span>Phone number</span>
+              <span class="login-field__control">
+                <i class="fa-solid fa-phone" aria-hidden="true"></i>
+                <input id="register-phone" name="phone" type="tel" autocomplete="tel" maxlength="40" placeholder="Your phone number" required>
+              </span>
+            </label>
+            <label class="login-field" for="register-password">
+              <span>Password</span>
+              <span class="login-field__control">
+                <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required>
+                <button class="login-password-toggle" type="button" data-toggle-password="register-password" aria-label="Show password" aria-pressed="false">
+                  <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                </button>
+              </span>
+            </label>
+            <label class="login-field" for="register-confirm-password">
+              <span>Confirm password</span>
+              <span class="login-field__control">
+                <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                <input id="register-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Enter your password again" required>
+                <button class="login-password-toggle" type="button" data-toggle-password="register-confirm-password" aria-label="Show password" aria-pressed="false">
+                  <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                </button>
+              </span>
+            </label>
+            <label class="login-remember register-terms">
+              <input type="checkbox" name="termsAccepted" required>
+              <span>I agree to the Terms and Conditions.</span>
+            </label>
+            <button class="button login-submit" type="submit" data-register-submit>
+              <span data-register-submit-label>Create account</span>
+              <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+            </button>
+          </form>
+          <p class="login-signup">Already have an account? <a href="login.html">Log in</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div data-site-footer></div>
+  <script type="module" src="../js/main.js"></script>
+</body>
+</html>

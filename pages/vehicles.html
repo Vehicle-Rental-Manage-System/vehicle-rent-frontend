@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-site-root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>Vehicles | Vehicle Rental</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+  <link href="../css/style.css" rel="stylesheet">
+  <link href="../css/header.css" rel="stylesheet">
+  <link href="../css/vehicles.css" rel="stylesheet">
+</head>
+<body>
+  <div data-site-header></div>
+  <main id="main-content" data-vehicles-page>
+    <section class="vehicles-hero">
+      <div class="vehicles-shell">
+        <span class="eyebrow eyebrow--light">Find your next ride</span>
+        <h1>Explore our vehicles</h1>
+        <p>Choose from motorcycles, electric motorcycles, bicycles, and electric bicycles.</p>
+      </div>
+    </section>
+    <section class="vehicles-section vehicles-shell" aria-labelledby="vehicle-results-title">
+      <div class="vehicles-toolbar">
+        <div>
+          <span class="eyebrow">The Ridewise collection</span>
+          <h2 id="vehicle-results-title">Find the right ride</h2>
+          <p class="vehicles-intro">Browse the fleet and compare daily prices and security deposits.</p>
+        </div>
+        <p class="vehicles-demo-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Sample inventory for frontend preview only.</p>
+      </div>
+      <form class="vehicles-filters" data-vehicle-filters>
+        <label class="vehicles-filter vehicles-filter--search">
+          <span>Search</span>
+          <span class="vehicles-filter__control"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" name="search" placeholder="Name, brand, or model" autocomplete="off" data-vehicle-search></span>
+        </label>
+        <label class="vehicles-filter">
+          <span>Category</span>
+          <select name="category" data-category-filter>
+            <option value="">All categories</option>
+            <option value="motorcycle">Motorcycles</option>
+            <option value="electric-motorcycle">Electric motorcycles</option>
+            <option value="bicycle">Bicycles</option>
+            <option value="electric-bicycle">Electric bicycles</option>
+          </select>
+        </label>
+        <label class="vehicles-filter">
+          <span>Availability</span>
+          <select name="availability" data-availability-filter>
+            <option value="">Any availability</option>
+            <option value="available">Available</option>
+            <option value="unavailable">Unavailable</option>
+          </select>
+        </label>
+        <label class="vehicles-filter">
+          <span>Min. price / day</span>
+          <input type="number" name="minPrice" min="0" step="1" inputmode="decimal" placeholder="$0" data-min-price>
+        </label>
+        <label class="vehicles-filter">
+          <span>Max. price / day</span>
+          <input type="number" name="maxPrice" min="0" step="1" inputmode="decimal" placeholder="No limit" data-max-price>
+        </label>
+        <label class="vehicles-filter">
+          <span>Sort by</span>
+          <select name="sort" data-sort-filter>
+            <option value="featured">Featured</option>
+            <option value="price-low-high">Price: low to high</option>
+            <option value="price-high-low">Price: high to low</option>
+            <option value="name">Name: A to Z</option>
+          </select>
+        </label>
+        <button class="button button--outline vehicles-filter__reset" type="reset" data-clear-filters>Clear filters</button>
+      </form>
+      <div class="vehicles-results">
+        <p class="vehicles-results__count" data-vehicle-count aria-live="polite">Loading sample vehicles…</p>
+        <p class="vehicles-compare-feedback" data-vehicle-compare-feedback role="status" aria-live="polite" hidden></p>
+        <div class="featured-grid vehicles-grid" data-vehicle-grid aria-live="polite"></div>
+        <div class="vehicles-state" data-vehicle-state role="status" hidden></div>
+      </div>
+    </section>
+  </main>
+  <div data-site-footer></div>
+  <script type="module" src="../js/main.js"></script>
+</body>
+</html>

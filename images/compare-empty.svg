@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-labelledby="title desc">
+  <title id="title">Two rides ready to compare</title>
+  <desc id="desc">A bicycle and a motorcycle with a comparison symbol between them.</desc>
+  <rect width="640" height="420" rx="32" fill="#eff6ff"/>
+  <circle cx="320" cy="200" r="146" fill="#fff"/>
+  <path d="M320 81v237" stroke="#bfdbfe" stroke-dasharray="8 10" stroke-linecap="round" stroke-width="5"/>
+  <circle cx="318" cy="194" r="35" fill="#2563eb"/>
+  <path d="m310 182-13 12 13 12m16-24 13 12-13 12" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
+  <g fill="none" stroke="#0f172a" stroke-linecap="round" stroke-linejoin="round" stroke-width="8">
+    <circle cx="120" cy="278" r="39" stroke="#2563eb"/>
+    <circle cx="245" cy="278" r="39" stroke="#2563eb"/>
+    <path d="m120 278 39-62 42 62h-81l26-42h65l34 42m-86-62h34m-19 0 10-18h28l10 18"/>
+    <circle cx="405" cy="278" r="39" stroke="#38bdf8"/>
+    <circle cx="525" cy="278" r="39" stroke="#38bdf8"/>
+    <path d="m405 278 39-57 41 3 40 54m-120 0h67l-27-48h-37l-17 28m50-28 14-18h29l14 18"/>
+  </g>
+  <path d="M74 342h492" stroke="#bfdbfe" stroke-linecap="round" stroke-width="8"/>
+</svg>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-site-root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>Rental | Vehicle Rental</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+  <link href="../css/style.css" rel="stylesheet">
+  <link href="../css/header.css" rel="stylesheet">
+  <link href="../css/booking.css" rel="stylesheet">
+</head>
+<body>
+  <div data-site-header></div>
+  <main id="main-content" data-booking-page>
+    <section class="bookings-hero" aria-labelledby="booking-page-title">
+      <div class="bookings-shell">
+        <span class="eyebrow eyebrow--light"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> YOUR NEXT RIDE</span>
+        <h1 id="booking-page-title">Rent your ride</h1>
+        <p>Review your vehicle, choose your rental dates, and see the full estimated cost before you continue.</p>
+      </div>
+    </section>
+    <section class="bookings-shell booking-content" aria-label="Rental details">
+      <a class="text-link booking-back-link" href="vehicles.html"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to all vehicles</a>
+      <div class="booking-page-state" data-booking-state role="status" hidden></div>
+      <div data-booking-content></div>
+    </section>
+  </main>
+  <div data-site-footer></div>
+  <script type="module" src="../js/main.js"></script>
+</body>
+</html>

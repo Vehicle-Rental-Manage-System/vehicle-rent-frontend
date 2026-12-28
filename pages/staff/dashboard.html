@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en" data-site-root="../../" data-standalone-layout>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>Staff Dashboard | Ridewise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+  <link href="../../css/style.css" rel="stylesheet">
+  <link href="../../css/staff.css" rel="stylesheet">
+</head>
+<body class="staff-page">
+  <div class="staff-layout" data-staff-dashboard>
+    <button class="staff-sidebar-scrim" type="button" aria-label="Close staff navigation" data-sidebar-scrim hidden></button>
+    <aside class="staff-sidebar" id="staff-sidebar">
+      <a class="staff-brand" href="../../index.html" aria-label="Ridewise home">
+        <span class="staff-brand__mark"><i class="fa-solid fa-person-biking" aria-hidden="true"></i></span>
+        <span>ridewise<span class="staff-brand__dot">.</span><small>STAFF WORKSPACE</small></span>
+      </a>
+      <nav class="staff-nav" aria-label="Staff dashboard navigation">
+        <span class="staff-nav__label">WORKSPACE</span>
+        <a href="#overview" data-section-link="overview"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i> Overview</a>
+        <a href="#bookings" data-section-link="bookings"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Rentals <span class="staff-nav__count" data-pending-count>0</span></a>
+        <a href="#handover" data-section-link="handover"><i class="fa-solid fa-key" aria-hidden="true"></i> Vehicle handover</a>
+        <a href="#vehicles" data-section-link="vehicles"><i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Vehicle status</a>
+        <a href="#damage-reports" data-section-link="damage-reports"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Damage reports</a>
+        <a href="#customers" data-section-link="customers"><i class="fa-regular fa-address-card" aria-hidden="true"></i> Customers</a>
+        <span class="staff-nav__label staff-nav__label--account">ACCOUNT</span>
+        <a href="#profile" data-section-link="profile"><i class="fa-regular fa-user" aria-hidden="true"></i> My profile</a>
+      </nav>
+      <div class="staff-sidebar__bottom">
+        <div class="staff-sidebar__help">
+          <span><i class="fa-regular fa-circle-question" aria-hidden="true"></i></span>
+          <div><strong>Need a hand?</strong><small>Ask your manager for help.</small></div>
+        </div>
+        <button class="staff-logout" type="button" data-logout><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Log out</button>
+        <a class="staff-back-link" href="../../index.html"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to website</a>
+      </div>
+    </aside>
+
+    <div class="staff-main">
+      <header class="staff-topbar">
+        <div class="staff-topbar__heading">
+          <button class="staff-menu-toggle" type="button" aria-label="Open staff navigation" aria-expanded="false" aria-controls="staff-sidebar" data-sidebar-toggle>
+            <i class="fa-solid fa-bars" aria-hidden="true"></i>
+          </button>
+          <div>
+            <span class="staff-topbar__eyebrow">STAFF WORKSPACE</span>
+            <h1 data-current-section-title>Overview</h1>
+          </div>
+        </div>
+        <div class="staff-topbar__actions">
+          <span class="demo-mode-badge"><span></span> Demo mode</span>
+          <div class="staff-notification-wrap">
+            <button class="staff-icon-button" type="button" aria-label="Show notifications" aria-expanded="false" aria-controls="staff-notifications" data-notifications-toggle>
+              <i class="fa-regular fa-bell" aria-hidden="true"></i><span class="staff-notification-dot" aria-hidden="true"></span>
+            </button>
+            <div class="staff-notifications" id="staff-notifications" hidden>
+              <strong>Staff notices</strong>
+              <p data-notification-summary>Loading demo notices…</p>
+              <small>Sample information only</small>
+            </div>
+          </div>
+          <button class="staff-profile-chip" type="button" data-profile-shortcut>
+            <span class="staff-avatar" data-staff-avatar>ST</span>
+            <span><strong data-staff-name>Staff Member</strong><small>Rental staff</small></span>
+            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+          </button>
+        </div>
+      </header>
+
+      <main class="staff-content">
+        <div class="staff-demo-banner" role="status" data-demo-banner>
+          <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+          <span><strong>Demo workspace.</strong> Sample customer and rental data is stored only in this browser. Do not enter real identity-card details; this demo is not secure and does not connect to live reservations.</span>
+        </div>
+        <div class="staff-error-banner" role="alert" data-staff-error hidden></div>
+        <div class="staff-toast" role="status" aria-live="polite" data-staff-toast hidden></div>
+
+        <section class="staff-section" id="overview" data-staff-section="overview">
+          <div class="staff-welcome">
+            <div><p data-today-label>Today</p><h2>Good day, <span data-welcome-name>Staff</span></h2><p>Here’s what’s happening across today’s rentals.</p></div>
+            <a class="staff-primary-button" href="#bookings"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Review rentals</a>
+          </div>
+          <div class="staff-stats-grid">
+            <article class="staff-stat-card">
+              <span class="staff-stat-card__icon staff-stat-card__icon--blue"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span>
+              <span class="staff-stat-card__label">Rentals today</span><strong data-stat="bookingsToday">0</strong><small>Pickups scheduled for today</small>
+            </article>
+            <article class="staff-stat-card">
+              <span class="staff-stat-card__icon staff-stat-card__icon--amber"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i></span>
+              <span class="staff-stat-card__label">Pending reservations</span><strong data-stat="pending">0</strong><small>Awaiting a decision</small>
+            </article>
+            <article class="staff-stat-card">
+              <span class="staff-stat-card__icon staff-stat-card__icon--green"><i class="fa-regular fa-circle-check" aria-hidden="true"></i></span>
+              <span class="staff-stat-card__label">Confirmed rentals</span><strong data-stat="confirmed">0</strong><small>Ready for customer pickup</small>
+            </article>
+            <article class="staff-stat-card">
+              <span class="staff-stat-card__icon staff-stat-card__icon--navy"><i class="fa-solid fa-road" aria-hidden="true"></i></span>
+              <span class="staff-stat-card__label">Currently rented</span><strong data-stat="rented">0</strong><small>Two-wheelers on a rental</small>
+            </article>
+            <article class="staff-stat-card">
+              <span class="staff-stat-card__icon staff-stat-card__icon--sky"><i class="fa-solid fa-bicycle" aria-hidden="true"></i></span>
+              <span class="staff-stat-card__label">Vehicles available</span><strong data-stat="available">0</strong><small>Ready to be picked up</small>
+            </article>
+            <article class="staff-stat-card">
+              <span class="staff-stat-card__icon staff-stat-card__icon--violet"><i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i></span>
+              <span class="staff-stat-card__label">Being returned</span><strong data-stat="returnsToday">0</strong><small>Active rentals due today</small>
+            </article>
+          </div>
+          <div class="staff-overview-grid">
+            <article class="staff-panel">
+              <div class="staff-panel__heading"><div><span class="staff-overline">TODAY</span><h3>Pickup schedule</h3></div><a href="#handover">Open handover <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
+              <div class="staff-schedule-list" data-pickup-schedule></div>
+            </article>
+            <article class="staff-panel">
+              <div class="staff-panel__heading"><div><span class="staff-overline">TODAY</span><h3>Return schedule</h3></div><a href="#handover">Open handover <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
+              <div class="staff-schedule-list" data-return-schedule></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="staff-section" id="bookings" data-staff-section="bookings">
+          <div class="staff-section-heading">
+            <div><span class="staff-overline">RESERVATIONS</span><h2>Rental management</h2><p>Review customer reservations and update rental decisions.</p></div>
+            <span class="staff-count-label"><strong data-booking-total>0</strong> demo rentals</span>
+          </div>
+          <article class="staff-panel">
+            <div class="staff-table-toolbar">
+              <label class="staff-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search rental or customer" aria-label="Search rentals" data-booking-search></label>
+              <label class="staff-filter"><span>Status</span><select aria-label="Filter rentals by status" data-booking-filter><option value="">All statuses</option><option>Pending</option><option>Confirmed</option><option>Active Rental</option><option>Completed</option><option>Rejected</option><option>Cancelled</option><option>Overdue</option></select></label>
+            </div>
+            <div class="staff-table-wrap">
+              <table class="staff-table">
+                <thead><tr><th>Rental</th><th>Customer</th><th>Vehicle</th><th>Rental dates</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody data-bookings-table></tbody>
+              </table>
+            </div>
+            <div class="staff-empty-state" data-bookings-empty hidden><i class="fa-regular fa-calendar-xmark" aria-hidden="true"></i><strong>No rentals found</strong><span>Try changing your search or status filter.</span></div>
+          </article>
+        </section>
+
+        <section class="staff-section" id="handover" data-staff-section="handover">
+          <div class="staff-section-heading">
+            <div><span class="staff-overline">PICKUP &amp; RETURN</span><h2>Vehicle handover</h2><p>Verify pickup details and record returns for active rentals.</p></div>
+          </div>
+          <div class="staff-form-grid">
+            <article class="staff-panel staff-form-panel">
+              <div class="staff-panel__heading"><div><span class="staff-panel__icon"><i class="fa-solid fa-key" aria-hidden="true"></i></span><h3>Record pickup</h3><p>Create a rental using the customer, dates, and selected vehicle.</p></div></div>
+              <form data-pickup-form>
+                <div class="staff-handover-dates" data-pickup-rental-dates>
+                  <label class="staff-field"><span>Pickup date</span><input type="date" name="pickupDate" required data-pickup-date></label>
+                  <label class="staff-field"><span>Return date</span><input type="date" name="returnDate" required data-pickup-return-date></label>
+                </div>
+                <label class="staff-field"><span>Customer full name</span><input type="text" name="fullName" autocomplete="name" minlength="2" maxlength="120" required></label>
+                <label class="staff-field"><span>Phone number</span><input type="tel" name="phone" autocomplete="tel" maxlength="30" required></label>
+                <label class="staff-field"><span>Identity card number</span><input type="text" name="identityCardNumber" autocomplete="off" maxlength="64" required></label>
+                <label class="staff-field"><span>Vehicle name</span><select name="vehicleId" required data-pickup-vehicle-type><option value="">Select a vehicle</option></select></label>
+                <label class="staff-checkbox"><input type="checkbox" name="documentsVerified" required><span>Customer identity documents checked</span></label>
+                <label class="staff-field"><span>Condition before pickup</span><select name="condition" required><option value="Good">Good condition</option><option value="Minor wear">Minor wear noted</option></select></label>
+                <label class="staff-field"><span>Pickup condition photos <small>Preview only in demo</small></span><input type="file" name="photos" accept="image/*" multiple data-photo-input="pickup"><span class="staff-photo-preview" data-photo-preview="pickup"></span></label>
+                <button class="staff-primary-button" type="submit"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Confirm pickup</button>
+              </form>
+            </article>
+            <article class="staff-panel staff-form-panel">
+              <div class="staff-panel__heading"><div><span class="staff-panel__icon staff-panel__icon--return"><i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i></span><h3>Record return</h3><p>Update the rental and vehicle condition after return.</p></div></div>
+              <form data-return-form>
+                <label class="staff-field"><span>Active rental</span><select name="bookingId" required data-return-booking></select></label>
+                <div class="staff-handover-dates staff-handover-dates--summary" data-return-rental-dates hidden>
+                  <div><small>Scheduled pickup</small><strong data-return-pickup-date>—</strong></div>
+                  <div><small>Scheduled return</small><strong data-return-date>—</strong></div>
+                </div>
+                <p class="staff-handover-customer" role="status" data-return-customer-summary>Select an active rental to review its pickup customer details.</p>
+                <label class="staff-field"><span>Condition after return</span><select name="condition" required data-return-condition><option value="Good">Good condition</option><option value="Damaged">Damage found</option></select></label>
+                <label class="staff-field"><span>Additional charges <small>USD</small></span><input type="number" name="extraCharges" min="0" step="0.01" value="0" required></label>
+                <label class="staff-field" data-return-damage-field hidden><span>Damage description</span><textarea name="damageDescription" rows="3" maxlength="500" placeholder="Describe the damage found on return"></textarea></label>
+                <label class="staff-field"><span>Return condition photos <small>Stored in this browser</small></span><input type="file" name="photos" accept="image/*" multiple data-photo-input="return"><span class="staff-photo-preview" data-photo-preview="return"></span></label>
+                <button class="staff-primary-button" type="submit"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Complete return &amp; submit payment</button>
+              </form>
+            </article>
+          </div>
+        </section>
+
+        <section class="staff-section" id="vehicles" data-staff-section="vehicles">
+          <div class="staff-section-heading">
+            <div><span class="staff-overline">FLEET OPERATIONS</span><h2>Vehicle status</h2><p>Update operating condition for motorcycles and bicycles.</p></div>
+            <span class="staff-count-label"><strong data-vehicle-total>0</strong> demo vehicles</span>
+          </div>
+          <article class="staff-panel">
+            <div class="staff-table-toolbar">
+              <label class="staff-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search vehicle name or category" aria-label="Search vehicles" data-vehicle-search></label>
+              <label class="staff-filter"><span>Category</span><select aria-label="Filter vehicles by category" data-vehicle-filter><option value="">All two-wheelers</option><option value="motorcycle">Motorcycles</option><option value="electric-motorcycle">Electric motorcycles</option><option value="bicycle">Bicycles</option><option value="electric-bicycle">Electric bicycles</option></select></label>
+            </div>
+            <div class="staff-table-wrap">
+              <table class="staff-table">
+                <thead><tr><th>Vehicle</th><th>Category</th><th>Status</th><th>Condition update</th></tr></thead>
+                <tbody data-vehicles-table></tbody>
+              </table>
+            </div>
+            <div class="staff-empty-state" data-vehicles-empty hidden><i class="fa-solid fa-motorcycle" aria-hidden="true"></i><strong>No vehicles found</strong><span>Try another vehicle name or category.</span></div>
+          </article>
+        </section>
+
+        <section class="staff-section" id="damage-reports" data-staff-section="damage-reports">
+          <div class="staff-section-heading">
+            <div><span class="staff-overline">FLEET CARE</span><h2>Damage reports</h2><p>Log damage and keep track of repair progress.</p></div>
+          </div>
+          <div class="staff-form-grid staff-form-grid--damage">
+            <article class="staff-panel staff-form-panel">
+              <div class="staff-panel__heading"><div><span class="staff-panel__icon staff-panel__icon--damage"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span><h3>New damage report</h3><p>Add a vehicle condition note for the demo record.</p></div></div>
+              <form data-damage-form>
+                <label class="staff-field"><span>Vehicle</span><select name="vehicleId" required data-damage-vehicle></select></label>
+                <label class="staff-field"><span>Related rental <small>Optional</small></span><select name="bookingId" data-damage-booking></select></label>
+                <label class="staff-field"><span>Damage description</span><textarea name="description" rows="4" maxlength="500" placeholder="Describe the damage and where it is located" required></textarea></label>
+                <label class="staff-field"><span>Damage photos <small>Preview only in demo</small></span><input type="file" name="photos" accept="image/*" multiple data-photo-input="damage"><span class="staff-photo-preview" data-photo-preview="damage"></span></label>
+                <button class="staff-primary-button" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> Save report</button>
+              </form>
+            </article>
+            <div class="staff-damage-side">
+              <div class="staff-damage-summary" aria-label="Repair status summary">
+                <article class="staff-damage-summary-card staff-damage-summary-card--open"><span>Open</span><strong data-damage-count="Open">0</strong><small>Awaiting review</small></article>
+                <article class="staff-damage-summary-card staff-damage-summary-card--progress"><span>In progress</span><strong data-damage-count="In progress">0</strong><small>Being repaired</small></article>
+                <article class="staff-damage-summary-card staff-damage-summary-card--resolved"><span>Resolved</span><strong data-damage-count="Resolved">0</strong><small>Work complete</small></article>
+              </div>
+              <article class="staff-panel staff-reports-panel">
+                <div class="staff-panel__heading"><div><span class="staff-overline">REPORT LOG</span><h3>Recent reports</h3></div><span class="staff-report-total" data-damage-total>0 reports</span></div>
+                <div class="staff-report-list" data-damage-reports></div>
+                <div class="staff-empty-state" data-damage-empty hidden><i class="fa-regular fa-folder-open" aria-hidden="true"></i><strong>No damage reports yet</strong><span>Submit a report and it will appear here.</span></div>
+              </article>
+              <aside class="staff-damage-guide">
+                <span class="staff-damage-guide__icon"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i></span>
+                <div><strong>Quick checklist</strong><p>Choose the vehicle, describe where the damage is, and attach clear photos if available. Update the repair status as work progresses.</p></div>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <section class="staff-section" id="customers" data-staff-section="customers">
+          <div class="staff-section-heading">
+            <div><span class="staff-overline">CUSTOMER CARE</span><h2>Customer management</h2><p>View customer contact details and rental history.</p></div>
+          </div>
+          <article class="staff-panel">
+            <div class="staff-table-toolbar">
+              <label class="staff-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search customer name, email, or phone" aria-label="Search customers" data-customer-search></label>
+            </div>
+            <div class="staff-table-wrap">
+              <table class="staff-table">
+                <thead><tr><th>Customer</th><th>Contact</th><th>Rentals</th><th>Rental history</th></tr></thead>
+                <tbody data-customers-table></tbody>
+              </table>
+            </div>
+            <div class="staff-empty-state" data-customers-empty hidden><i class="fa-regular fa-address-card" aria-hidden="true"></i><strong>No customers found</strong><span>Try another name or contact detail.</span></div>
+          </article>
+        </section>
+
+        <section class="staff-section" id="profile" data-staff-section="profile">
+          <div class="staff-section-heading">
+            <div><span class="staff-overline">YOUR ACCOUNT</span><h2>Staff profile</h2><p>Update your demo profile and account preferences.</p></div>
+          </div>
+          <div class="staff-form-grid">
+            <article class="staff-panel staff-form-panel">
+              <div class="staff-panel__heading"><div><span class="staff-panel__icon"><i class="fa-regular fa-user" aria-hidden="true"></i></span><h3>Profile information</h3></div></div>
+              <form data-profile-form>
+                <label class="staff-field"><span>Full name</span><input name="name" autocomplete="name" required maxlength="80"></label>
+                <label class="staff-field"><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
+                <label class="staff-field"><span>Phone</span><input name="phone" type="tel" autocomplete="tel" required></label>
+                <button class="staff-primary-button" type="submit"><i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> Save profile</button>
+              </form>
+            </article>
+            <article class="staff-panel staff-form-panel">
+              <div class="staff-panel__heading"><div><span class="staff-panel__icon staff-panel__icon--password"><i class="fa-solid fa-lock" aria-hidden="true"></i></span><h3>Change password</h3><p>Password changes are unavailable in this frontend-only demo.</p></div></div>
+              <form data-password-form>
+                <label class="staff-field"><span>Current password</span><input name="currentPassword" type="password" autocomplete="current-password" required></label>
+                <label class="staff-field"><span>New password</span><input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+                <label class="staff-field"><span>Confirm new password</span><input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+                <button class="staff-secondary-button" type="submit">Request password change</button>
+              </form>
+            </article>
+          </div>
+        </section>
+
+        <footer class="staff-footer">
+          <span>Ridewise Staff Workspace <span data-footer-year></span></span>
+          <span>Demo dashboard · No live customer data</span>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="staff-dialog" data-booking-dialog>
+    <form method="dialog"><button class="staff-dialog__close" type="submit" aria-label="Close rental details"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></form>
+    <div data-booking-details></div>
+  </dialog>
+  <script type="module" src="../../js/main.js"></script>
+</body>
+</html>

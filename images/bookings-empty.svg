@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-labelledby="title desc">
+  <title id="title">No bookings yet</title>
+  <desc id="desc">A bicycle beside a calendar with open dates.</desc>
+  <rect width="640" height="420" rx="32" fill="#eff6ff"/>
+  <circle cx="320" cy="205" r="146" fill="#fff"/>
+  <rect x="353" y="105" width="153" height="151" rx="18" fill="#dbeafe" stroke="#2563eb" stroke-width="7"/>
+  <path d="M353 150h153M388 91v30m83-30v30" fill="none" stroke="#2563eb" stroke-linecap="round" stroke-width="9"/>
+  <path d="M383 178h14m23 0h14m23 0h14m-88 32h14m23 0h14" stroke="#93c5fd" stroke-linecap="round" stroke-width="9"/>
+  <circle cx="160" cy="285" r="40" fill="none" stroke="#2563eb" stroke-width="8"/>
+  <circle cx="273" cy="285" r="40" fill="none" stroke="#2563eb" stroke-width="8"/>
+  <path d="m160 285 35-62 40 62h-75l24-39h63l26 39m-78-62h34m-19 0 10-18h28l10 18" fill="none" stroke="#0f172a" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/>
+  <path d="M104 346h432" stroke="#bfdbfe" stroke-linecap="round" stroke-width="8"/>
+</svg>

@@ -1,3 +1,6 @@
+export const STAFF_ACCOUNTS_KEY = "ridewise-demo-staff-accounts-v1";
+export const DEMO_STAFF_SESSION_KEY = "ridewise-demo-staff-session-v1";
+
 const ITERATIONS = 120000;
 
 function requireCrypto() {

@@ -1,5 +1,11 @@
 import { createStaffDemoData } from "../data/staff-demo.js";
 import {
+  createDemoPasswordRecord,
+  DEMO_STAFF_SESSION_KEY,
+  STAFF_ACCOUNTS_KEY,
+  verifyDemoPassword,
+} from "../services/demo-auth.js";
+import {
   SHARED_VEHICLE_STATUSES,
   VEHICLE_AVAILABILITY_STORAGE_KEY,
   readVehicleStatuses,
@@ -9,7 +15,7 @@ import {
 import { saveReturnPhotos } from "../services/return-photos.js";
 
 const STORAGE_KEY = "ridewise-staff-dashboard-demo-v1";
-const DEMO_STAFF_SESSION_KEY = "ridewise-demo-staff-session-v1";
+const MANAGER_STORAGE_KEY = "ridewise-manager-dashboard-demo-v1";
 const BOOKING_STATUSES = ["Pending", "Confirmed", "Rejected", "Active Rental", "Completed", "Cancelled", "Overdue"];
 const VEHICLE_STATUSES = SHARED_VEHICLE_STATUSES;
 const REPORT_STATUSES = ["Open", "In progress", "Resolved"];
@@ -910,29 +916,115 @@ export function initializeStaffDashboard(rootPath) {
       }
       const data = new FormData(form);
       runDemoAction(form.querySelector('button[type="submit"]'), () => {
-        state.profile = {
+        const profile = {
           name: String(data.get("name")).trim(),
           email: String(data.get("email")).trim(),
           phone: String(data.get("phone")).trim(),
         };
-        const session = window.sessionStorage.getItem(DEMO_STAFF_SESSION_KEY);
+
+        const sessionValue = window.sessionStorage.getItem(DEMO_STAFF_SESSION_KEY);
+        const session = sessionValue ? JSON.parse(sessionValue) : null;
+        if (sessionValue && (!session || typeof session !== "object" || typeof session.email !== "string")) {
+          throw new Error("The local demo staff session has an invalid format.");
+        }
+
+        const accountValue = window.localStorage.getItem(STAFF_ACCOUNTS_KEY);
+        const staffEmail = session?.email || state.profile.email;
+        if (accountValue) {
+          const accounts = JSON.parse(accountValue);
+          if (!Array.isArray(accounts)) {
+            throw new Error("Saved demo staff accounts have an invalid format.");
+          }
+          const account = accounts.find((candidate) =>
+            candidate &&
+            ((typeof session?.id === "string" && candidate.id === session.id) ||
+              (typeof candidate.email === "string" &&
+                candidate.email.trim().toLowerCase() === staffEmail.trim().toLowerCase()))
+          );
+          if (account) {
+            account.name = profile.name;
+            account.phone = profile.phone;
+            window.localStorage.setItem(STAFF_ACCOUNTS_KEY, JSON.stringify(accounts));
+          }
+        }
+
+        const managerValue = window.localStorage.getItem(MANAGER_STORAGE_KEY);
+        if (managerValue) {
+          const managerState = JSON.parse(managerValue);
+          if (!managerState || !Array.isArray(managerState.staff)) {
+            throw new Error("Saved manager staff data has an invalid format.");
+          }
+          const member = managerState.staff.find((candidate) =>
+            candidate &&
+            typeof candidate.email === "string" &&
+            candidate.email.trim().toLowerCase() === staffEmail.trim().toLowerCase()
+          );
+          if (member) {
+            member.name = profile.name;
+            member.phone = profile.phone;
+            window.localStorage.setItem(MANAGER_STORAGE_KEY, JSON.stringify(managerState));
+          }
+        }
+
+        state.profile = profile;
         if (session) {
-          window.sessionStorage.setItem(DEMO_STAFF_SESSION_KEY, JSON.stringify(state.profile));
+          window.sessionStorage.setItem(
+            DEMO_STAFF_SESSION_KEY,
+            JSON.stringify({ ...session, ...profile }),
+          );
         }
       }, "Demo profile updated in this browser.");
     });
 
-    root.querySelector("[data-password-form]").addEventListener("submit", (event) => {
+    root.querySelector("[data-password-form]").addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
+      const currentPassword = form.elements.namedItem("currentPassword");
       const newPassword = form.elements.namedItem("newPassword");
       const confirmPassword = form.elements.namedItem("confirmPassword");
       confirmPassword.setCustomValidity(newPassword.value === confirmPassword.value ? "" : "The passwords do not match.");
       const isValid = form.reportValidity();
       confirmPassword.setCustomValidity("");
-      if (isValid) {
-        showMessage("Password changes are unavailable in this frontend-only demo.", true);
+      if (!isValid) {
+        return;
+      }
+
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      try {
+        const session = JSON.parse(window.sessionStorage.getItem(DEMO_STAFF_SESSION_KEY) || "null");
+        if (!session || typeof session.email !== "string") {
+          showMessage("Password changes are unavailable for database-managed accounts in this demo.", true);
+          return;
+        }
+
+        const accounts = JSON.parse(window.localStorage.getItem(STAFF_ACCOUNTS_KEY) || "[]");
+        if (!Array.isArray(accounts)) {
+          throw new Error("Saved demo staff accounts have an invalid format.");
+        }
+        const account = accounts.find((candidate) =>
+          candidate &&
+          ((typeof session.id === "string" && candidate.id === session.id) ||
+            (typeof candidate.email === "string" &&
+              candidate.email.trim().toLowerCase() === session.email.trim().toLowerCase()))
+        );
+        if (!account || account.active !== true) {
+          throw new Error("This active local demo staff account could not be found.");
+        }
+        if (!(await verifyDemoPassword(currentPassword.value, account.passwordRecord))) {
+          showMessage("The current password is incorrect.", true);
+          currentPassword.focus();
+          return;
+        }
+
+        account.passwordRecord = await createDemoPasswordRecord(newPassword.value);
+        window.localStorage.setItem(STAFF_ACCOUNTS_KEY, JSON.stringify(accounts));
         form.reset();
+        showMessage("Password changed for this browser demo account.");
+      } catch (error) {
+        showMessage(`Could not change password. ${errorText(error)}`, true);
+      } finally {
+        submit.disabled = false;
       }
     });
   }

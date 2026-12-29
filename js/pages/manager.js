@@ -1,5 +1,5 @@
 import { createManagerDemoData } from "../data/manager-demo.js";
-import { createDemoPasswordRecord } from "../services/demo-auth.js";
+import { createDemoPasswordRecord, STAFF_ACCOUNTS_KEY } from "../services/demo-auth.js";
 import {
   SHARED_VEHICLE_STATUSES,
   VEHICLE_AVAILABILITY_STORAGE_KEY,
@@ -9,7 +9,6 @@ import {
 } from "../services/vehicle-availability.js";
 
 const STORAGE_KEY = "ridewise-manager-dashboard-demo-v1";
-const STAFF_ACCOUNTS_KEY = "ridewise-demo-staff-accounts-v1";
 const STAFF_DASHBOARD_STORAGE_KEY = "ridewise-staff-dashboard-demo-v1";
 const PAGE_TITLES = {
   overview: "Overview",
@@ -732,6 +731,20 @@ export function initializeManagerDashboard() {
         }
         renderAll();
         showMessage(`Vehicle availability could not be refreshed. ${error instanceof Error ? error.message : String(error)}`, true);
+      }
+      return;
+    }
+    if (event.key === STORAGE_KEY) {
+      try {
+        const updatedState = JSON.parse(event.newValue || "null");
+        if (!updatedState || !Array.isArray(updatedState.staff)) {
+          throw new Error("Saved manager staff data has an invalid format.");
+        }
+        state.staff = updatedState.staff;
+        renderStaff();
+        showMessage("Staff profile was updated in another dashboard.");
+      } catch (error) {
+        showMessage(`Staff profiles could not be refreshed. ${error instanceof Error ? error.message : String(error)}`, true);
       }
       return;
     }

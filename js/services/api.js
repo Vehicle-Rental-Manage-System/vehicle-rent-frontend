@@ -1,0 +1,45 @@
+// Shared API client for the Ridewise frontend.
+// Override this value when the backend is hosted on another machine/server.
+export const API_BASE_URL = window.RIDEWISE_API_URL || "http://localhost:5000/api";
+const TOKEN_KEY = "ridewise_access_token";
+const USER_KEY = "ridewise_current_user";
+
+export function getToken() { return localStorage.getItem(TOKEN_KEY); }
+export function getCurrentUser() {
+  try { return JSON.parse(localStorage.getItem(USER_KEY) || "null"); }
+  catch { return null; }
+}
+export function logout() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+}
+export async function apiRequest(path, options = {}) {
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+  } catch {
+    throw new Error(`Cannot connect to the backend at ${API_BASE_URL}. Start the backend and check the API URL.`);
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || `Request failed (${response.status})`);
+  return payload;
+}
+export async function loginWithApi(email, password) {
+  const result = await apiRequest("/auth/login", {
+    method: "POST", body: JSON.stringify({ email, password }),
+  });
+  localStorage.setItem(TOKEN_KEY, result.token);
+  localStorage.setItem(USER_KEY, JSON.stringify(result.user));
+  return result.user;
+}
+export const api = {
+  health: () => apiRequest("/health"),
+  bookings: () => apiRequest("/bookings"),
+  booking: id => apiRequest(`/bookings/${encodeURIComponent(id)}`),
+  managerSummary: () => apiRequest("/reports/summary"),
+  recordPayment: (bookingId, data) => apiRequest(`/bookings/${encodeURIComponent(bookingId)}/payments`, { method: "POST", body: JSON.stringify(data) }),
+  returnBooking: (bookingId, note) => apiRequest(`/bookings/${encodeURIComponent(bookingId)}/return`, { method: "POST", body: JSON.stringify({ note }) }),
+};

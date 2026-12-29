@@ -4,6 +4,7 @@ Frontend for Vehicle Rental (HTML, CSS, JavaScript)
 ## Staff dashboard
 
 Opening `index.html` redirects visitors to the staff and manager login. The staff workspace is a demo: its sample bookings, vehicle statuses, damage reports, profiles, and return payment reports are stored in browser `localStorage`; return photo files are stored in browser `IndexedDB`. It does not provide real authentication or a production database.
+Saving a staff profile also updates that local demo account and the manager's staff list in the same browser.
 The staff and manager vehicle-status tables hide vehicles currently marked Rented; their rental and vehicle data remain in the demo.
 
 ## Manager dashboard

@@ -1,6 +1,6 @@
 // Shared API client for the Ridewise frontend.
 // Override this value when the backend is hosted on another machine/server.
-export const API_BASE_URL = window.RIDEWISE_API_URL || "http://localhost:5000/api";
+export const API_BASE_URL = window.RIDEWISE_API_URL || "http://172.16.1.16:5000/api";
 const TOKEN_KEY = "ridewise_access_token";
 const USER_KEY = "ridewise_current_user";
 

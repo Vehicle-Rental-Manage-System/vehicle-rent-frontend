@@ -5,6 +5,22 @@ import {
   verifyDemoPassword,
 } from "../services/demo-auth.js";
 
+const DEMO_MANAGER_EMAIL = "manager.demo@ridewise.test";
+const DEMO_MANAGER_PASSWORD = "ManagerDemo2026!";
+
+function loginWithLocalDemoManager(email, password) {
+  if (
+    email.trim().toLowerCase() !== DEMO_MANAGER_EMAIL ||
+    password !== DEMO_MANAGER_PASSWORD
+  ) {
+    return null;
+  }
+
+  logout();
+  window.sessionStorage.removeItem(DEMO_STAFF_SESSION_KEY);
+  return { fullName: "Alex Morgan", role: "manager" };
+}
+
 async function loginWithLocalDemoStaff(email, password) {
   let accounts;
   try {
@@ -84,7 +100,10 @@ export function initializeLoginPage(rootPath) {
         user = await loginWithApi(email, password);
         window.sessionStorage.removeItem(DEMO_STAFF_SESSION_KEY);
       } catch (apiError) {
-        user = await loginWithLocalDemoStaff(email, password);
+        user = loginWithLocalDemoManager(email, password);
+        if (!user) {
+          user = await loginWithLocalDemoStaff(email, password);
+        }
         if (!user) {
           throw apiError;
         }

@@ -1,12 +1,6 @@
 import { createManagerDemoData } from "../data/manager-demo.js";
-import { createDemoPasswordRecord, STAFF_ACCOUNTS_KEY } from "../services/demo-auth.js";
-import {
-  SHARED_VEHICLE_STATUSES,
-  VEHICLE_AVAILABILITY_STORAGE_KEY,
-  readVehicleStatuses,
-  saveVehicleStatus,
-  seedVehicleStatuses,
-} from "../services/vehicle-availability.js";
+import { api, apiMediaUrl, getCurrentUser, getToken, logout } from "../services/api.js";
+import { mapApiBooking, mapApiPayment, mapApiStaff, mapApiVehicle } from "../services/api-mappers.js";
 
 const STORAGE_KEY = "ridewise-manager-dashboard-demo-v1";
 const STAFF_DASHBOARD_STORAGE_KEY = "ridewise-staff-dashboard-demo-v1";
@@ -14,7 +8,7 @@ const PAGE_TITLES = {
   overview: "Overview",
   analytics: "Analytics & reports",
   vehicles: "Vehicle management",
-  reservations: "Reservation management",
+  reservations: "Rental management",
   payments: "Payment management",
   staff: "Staff management",
   customers: "Customer management",
@@ -22,7 +16,22 @@ const PAGE_TITLES = {
   profile: "Manager profile",
 };
 const RESERVATION_STATUSES = ["Pending", "Confirmed", "Active Rental", "Completed", "Rejected", "Cancelled"];
-const VEHICLE_STATUSES = SHARED_VEHICLE_STATUSES;
+const MAX_VEHICLE_IMAGE_BYTES = 5 * 1024 * 1024;
+
+function readImageDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => {
+      if (typeof reader.result !== "string") {
+        reject(new Error("Could not read the selected vehicle image."));
+        return;
+      }
+      resolve(reader.result);
+    }, { once: true });
+    reader.addEventListener("error", () => reject(new Error("Could not read the selected vehicle image.")), { once: true });
+    reader.readAsDataURL(file);
+  });
+}
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -44,34 +53,6 @@ function formatDate(value) {
   }
   const date = new Date(`${value}T00:00:00`);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-}
-
-function readState(onError) {
-  const defaults = createManagerDemoData();
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (!saved) {
-      return defaults;
-    }
-    const parsed = JSON.parse(saved);
-    for (const key of ["vehicles", "reservations", "payments", "staff"]) {
-      if (!Array.isArray(parsed[key])) {
-        throw new Error(`Saved ${key} data is invalid.`);
-      }
-    }
-    if (!parsed.profile || typeof parsed.profile !== "object" || !parsed.policies || typeof parsed.policies !== "object") {
-      throw new Error("Saved profile or policy data is invalid.");
-    }
-    return {
-      ...defaults,
-      ...parsed,
-      profile: { ...defaults.profile, ...parsed.profile },
-      policies: { ...defaults.policies, ...parsed.policies },
-    };
-  } catch (error) {
-    onError(`Saved manager demo data could not be loaded. Original demo records are shown. ${error instanceof Error ? error.message : String(error)}`);
-    return defaults;
-  }
 }
 
 function localDate(offset = 0) {
@@ -101,11 +82,36 @@ export function initializeManagerDashboard() {
   if (!root) {
     throw new Error("The manager dashboard root element is missing.");
   }
+  const currentUser = getCurrentUser();
+  if (
+    !getToken()
+    || !currentUser
+    || !["manager", "owner", "admin"].includes(String(currentUser.role).toLowerCase())
+  ) {
+    logout();
+    window.location.replace("../../pages/login.html");
+    return;
+  }
 
   const toast = root.querySelector("[data-manager-toast]");
   let toastTimeout;
-  let state = readState((message) => showMessage(message, true));
-  let handoverBookings = readHandoverBookings((message) => showMessage(message, true));
+  let state = {
+    vehicles: [],
+    reservations: [],
+    payments: [],
+    staff: [],
+    policies: {},
+    profile: {
+      name: currentUser.fullName,
+      email: currentUser.email,
+      phone: "",
+      photo: "",
+    },
+  };
+  let handoverBookings = [];
+  let liveSummary = null;
+  let editingVehicleId = null;
+  let showCompletedRentals = false;
 
   function showMessage(message, isError = false) {
     toast.textContent = message;
@@ -117,32 +123,93 @@ export function initializeManagerDashboard() {
     }, 5000);
   }
 
+  function confirmVehicleRemoval(vehicleName) {
+    const dialog = root.querySelector("[data-vehicle-delete-dialog]");
+    if (!(dialog instanceof HTMLDialogElement)) {
+      throw new Error("The vehicle removal dialog is missing.");
+    }
+
+    dialog.querySelector("[data-vehicle-delete-name]").textContent = vehicleName;
+    dialog.returnValue = "";
+    return new Promise((resolve) => {
+      dialog.addEventListener("close", () => {
+        resolve(dialog.returnValue === "confirm");
+      }, { once: true });
+      dialog.showModal();
+    });
+  }
+
+  function resetVehicleForm() {
+    const form = root.querySelector("[data-manager-form='vehicle']");
+    form.reset();
+    form.elements.namedItem("ratePlanId").value = "";
+    editingVehicleId = null;
+    root.querySelector("[data-vehicle-form-title]").textContent = "Add vehicle";
+    form.querySelector('button[type="submit"]').innerHTML =
+      '<i class="fa-solid fa-plus" aria-hidden="true"></i> Add vehicle to fleet';
+    form.elements.namedItem("image").required = true;
+    root.querySelector("[data-vehicle-image-help]").textContent =
+      "PNG, JPEG, or WebP · max 5 MB · required when adding a vehicle";
+    root.querySelector("[data-manager-image-previews]").replaceChildren();
+  }
+
+  function openVehicleEditor(vehicle) {
+    const ratePlan = vehicle.ratePlans[0] || {
+      id: "",
+      name: "Standard daily",
+      pricePerDay: "",
+      extraHourRate: 0,
+      deposit: "",
+      kmLimit24h: 200,
+    };
+
+    const form = root.querySelector("[data-manager-form='vehicle']");
+    form.reset();
+    editingVehicleId = vehicle.id;
+    form.elements.namedItem("ratePlanId").value = ratePlan.id;
+    form.elements.namedItem("name").value = vehicle.name;
+    form.elements.namedItem("plateNumber").value = vehicle.plateNumber;
+    form.elements.namedItem("category").value = vehicle.category;
+    form.elements.namedItem("year").value = vehicle.year ?? "";
+    form.elements.namedItem("color").value = vehicle.color ?? "";
+    form.elements.namedItem("ratePlanName").value = ratePlan.name;
+    form.elements.namedItem("dailyPrice").value = ratePlan.pricePerDay;
+    form.elements.namedItem("deposit").value = ratePlan.deposit;
+    form.elements.namedItem("extraHourRate").value = ratePlan.extraHourRate;
+    form.elements.namedItem("kmLimit24h").value = ratePlan.kmLimit24h;
+    form.elements.namedItem("image").required = false;
+    root.querySelector("[data-vehicle-form-title]").textContent = "Edit vehicle";
+    form.querySelector('button[type="submit"]').innerHTML =
+      '<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save vehicle changes';
+    root.querySelector("[data-vehicle-image-help]").textContent =
+      "Optional · choose a new PNG, JPEG, or WebP image (max 5 MB) to replace the current photo";
+
+    const preview = root.querySelector("[data-manager-image-previews]");
+    preview.replaceChildren();
+    if (vehicle.photoPath) {
+      const image = document.createElement("img");
+      image.src = apiMediaUrl(vehicle.photoPath);
+      image.alt = "Current vehicle photo";
+      preview.append(image);
+    }
+
+    document.getElementById("vehicle-dialog").showModal();
+  }
+
   function saveState() {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        ...state,
+        reservations: [],
+        payments: [],
+        staff: [],
+        profile: {},
+      }));
       return true;
     } catch (error) {
       showMessage(`Could not save this demo change in this browser. ${error instanceof Error ? error.message : String(error)}`, true);
       return false;
     }
-  }
-
-  function applyVehicleStatuses(seedMissing = false) {
-    const statuses = seedMissing
-      ? seedVehicleStatuses(state.vehicles)
-      : readVehicleStatuses(state.vehicles);
-    for (const vehicle of state.vehicles) {
-      vehicle.status = statuses.get(vehicle.id);
-    }
-  }
-
-  try {
-    applyVehicleStatuses(true);
-  } catch (error) {
-    for (const vehicle of state.vehicles) {
-      vehicle.status = "Unavailable";
-    }
-    showMessage(`Vehicle availability could not be synchronized. ${error instanceof Error ? error.message : String(error)}`, true);
   }
 
   function parseHandoverBookings(raw) {
@@ -176,6 +243,7 @@ export function initializeManagerDashboard() {
           customer: report.customer || booking.customer,
           vehicleName: report.vehicleName || booking.vehicleName,
           type: "Return settlement",
+          method: report.method || report.paymentMethod || "",
           amount: Number(report.totalAmountPaid),
           date: report.paymentDate,
           status: report.status,
@@ -195,6 +263,7 @@ export function initializeManagerDashboard() {
             customer: booking.customer,
             vehicleName: booking.vehicleName,
             type: "Additional charge",
+            method: "",
             amount: Number(booking.extraCharges),
             date: booking.actualReturnDate || booking.returnRecordedAt.slice(0, 10),
             status: "Pending",
@@ -265,23 +334,20 @@ export function initializeManagerDashboard() {
     const { from, to } = getRange();
     const inRange = (date) => date >= from && date <= to;
     const bookings = state.reservations.filter((reservation) => inRange(reservation.startDate));
-    const payments = getPayments();
-    const paidPayments = payments.filter(countsTowardRevenue);
-    const revenue = paidPayments
-      .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-    const monthKey = localDate().slice(0, 7);
-    const monthlyRevenue = paidPayments
-      .filter((payment) => String(payment.date || "").slice(0, 7) === monthKey)
-      .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const statusCount = (counts, status) =>
+      Object.entries(counts || {}).reduce(
+        (total, [key, count]) => total + (key.toLowerCase() === status ? Number(count) : 0),
+        0,
+      );
     const stats = {
-      totalRevenue: `$${revenue.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
-      monthlyRevenue: `$${monthlyRevenue.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
-      totalBookings: bookings.length,
-      totalVehicles: state.vehicles.length,
-      availableVehicles: state.vehicles.filter((vehicle) => vehicle.status === "Available").length,
-      rentedVehicles: state.vehicles.filter((vehicle) => vehicle.status === "Rented").length,
-      totalCustomers: new Set(state.reservations.map((reservation) => reservation.customer.email)).size,
-      pendingReservations: state.reservations.filter((reservation) => reservation.status === "Pending").length,
+      totalRevenue: liveSummary ? `$${Number(liveSummary.payments.netCollected).toLocaleString(undefined, { maximumFractionDigits: 2 })}` : "—",
+      monthlyRevenue: liveSummary ? `$${Number(liveSummary.payments.monthlyNetCollected).toLocaleString(undefined, { maximumFractionDigits: 2 })}` : "—",
+      totalBookings: liveSummary ? bookings.length : "—",
+      totalVehicles: liveSummary ? Number(liveSummary.vehicles.total) : "—",
+      availableVehicles: liveSummary ? statusCount(liveSummary.vehicles.byStatus, "available") : "—",
+      rentedVehicles: liveSummary ? statusCount(liveSummary.vehicles.byStatus, "rented") : "—",
+      totalCustomers: liveSummary ? Number(liveSummary.customers.total) : "—",
+      pendingReservations: liveSummary ? statusCount(liveSummary.bookings.byStatus, "pending") : "—",
     };
     for (const [name, value] of Object.entries(stats)) {
       root.querySelector(`[data-manager-stat="${name}"]`).textContent = String(value);
@@ -289,11 +355,13 @@ export function initializeManagerDashboard() {
 
     const firstName = state.profile.name.trim().split(/\s+/)[0] || "Manager";
     root.querySelector("[data-manager-welcome]").textContent = `Good day, ${firstName}`;
-    root.querySelector("[data-manager-range-label]").textContent = `${formatDate(from)} – ${formatDate(to)} · Local demo figures`;
+    root.querySelector("[data-manager-range-label]").textContent = liveSummary
+      ? `${formatDate(from)} – ${formatDate(to)} · Live database records`
+      : "Waiting for live database summary…";
     const subtitles = root.querySelectorAll("[data-manager-stat-caption]");
     subtitles.forEach((caption) => {
       caption.textContent = caption.dataset.managerStatCaption === "fixed"
-        ? "Two-wheel fleet only"
+        ? "Live database fleet"
         : caption.dataset.managerStatCaption === "all-time"
           ? "All-time paid transactions"
           : periodCaption(root.querySelector("[data-manager-period]").value);
@@ -301,35 +369,40 @@ export function initializeManagerDashboard() {
   }
 
   function renderHandoverAlerts() {
-    const alerts = handoverBookings.flatMap((booking) => [
-      booking.pickupRecordedAt ? { booking, action: "Pickup recorded", at: booking.pickupRecordedAt } : null,
-      booking.returnRecordedAt ? { booking, action: "Return completed", at: booking.returnRecordedAt } : null,
-    ]).filter(Boolean).sort((first, second) => second.at.localeCompare(first.at));
+    const activeBookings = state.reservations.filter((booking) => booking.status === "Active Rental");
+    const completedBookings = state.reservations.filter((booking) => booking.status === "Completed");
+    if (completedBookings.length === 0) {
+      showCompletedRentals = false;
+    }
+    const bookings = showCompletedRentals
+      ? [...activeBookings, ...completedBookings]
+      : activeBookings;
     const container = root.querySelector("[data-handover-alerts]");
-    root.querySelector("[data-handover-alert-count]").textContent =
-      `${alerts.length} staff handover update${alerts.length === 1 ? "" : "s"} · refreshes across open demo tabs`;
-    container.innerHTML = alerts.length
-      ? alerts.map(({ booking, action, at }) => `
+    const toggle = root.querySelector("[data-toggle-completed-rentals]");
+    toggle.hidden = completedBookings.length === 0;
+    toggle.textContent = showCompletedRentals ? "Hide completed rentals" : "Show completed rentals";
+    toggle.setAttribute("aria-expanded", String(showCompletedRentals));
+    root.querySelector("[data-handover-title]").textContent =
+      showCompletedRentals ? "Active & completed rentals" : "Active rentals";
+    root.querySelector("[data-handover-alert-count]").textContent = showCompletedRentals
+      ? `${activeBookings.length} active · ${completedBookings.length} completed rental${completedBookings.length === 1 ? "" : "s"}`
+      : `${activeBookings.length} active rental${activeBookings.length === 1 ? "" : "s"}${completedBookings.length ? ` · ${completedBookings.length} completed hidden` : ""}`;
+    container.innerHTML = bookings.length
+      ? bookings.map((booking) => `
         <article class="manager-handover-alert">
-          <div><strong>${escapeHTML(action)} · ${escapeHTML(booking.id)}</strong><small>${escapeHTML(booking.customer?.name || "Customer name not recorded")} · ${escapeHTML(booking.vehicleName || "Vehicle not recorded")}</small></div>
+          <div><strong>${escapeHTML(booking.status)} · ${escapeHTML(booking.id)}</strong><small>${escapeHTML(booking.customer.name)} · ${escapeHTML(booking.vehicleName)}</small></div>
           <dl>
-            <div><dt>Phone</dt><dd>${escapeHTML(booking.customer?.phone || "Not recorded")}</dd></div>
-            <div><dt>Vehicle type</dt><dd>${escapeHTML(booking.handoverVehicleType || booking.categoryLabel || "Not recorded")}</dd></div>
-            <div><dt>Identity card</dt><dd>${escapeHTML(booking.customer?.identityCardNumber || "Not recorded")}</dd></div>
+            <div><dt>Phone</dt><dd>${escapeHTML(booking.customer.phone || "Not recorded")}</dd></div>
+            <div><dt>Vehicle type</dt><dd>${escapeHTML(booking.categoryLabel)}</dd></div>
+            <div><dt>Plate number</dt><dd>${escapeHTML(booking.pickupLocation)}</dd></div>
             <div><dt>Scheduled pickup</dt><dd>${escapeHTML(formatDate(booking.startDate))}</dd></div>
             <div><dt>Scheduled return</dt><dd>${escapeHTML(formatDate(booking.returnDate))}</dd></div>
-            <div><dt>Actual return date</dt><dd>${escapeHTML(formatDate(booking.actualReturnDate))}</dd></div>
-            <div><dt>Return condition</dt><dd>${action === "Return completed" ? escapeHTML(booking.returnCondition || "Not recorded") : "—"}</dd></div>
-            <div><dt>Additional charges</dt><dd>${action === "Return completed" ? booking.paymentReport ? `$${Number(booking.paymentReport.additionalCharges).toFixed(2)}` : `$${Number(booking.extraCharges || 0).toFixed(2)}` : "—"}</dd></div>
-            <div><dt>Payment status</dt><dd>${action === "Return completed" ? escapeHTML(booking.paymentReport?.status || "Not submitted") : "—"}</dd></div>
-            <div><dt>Total amount paid</dt><dd>${action === "Return completed" && booking.paymentReport ? `$${Number(booking.paymentReport.totalAmountPaid).toFixed(2)}` : "—"}</dd></div>
-            <div><dt>Completed by</dt><dd>${action === "Return completed" ? escapeHTML(booking.paymentReport?.staffName || "Not recorded") : "—"}</dd></div>
-            <div><dt>Return photos</dt><dd>${action === "Return completed" ? escapeHTML(booking.returnPhotoNames?.join(", ") || "None uploaded") : "—"}</dd></div>
-            ${action === "Return completed" && booking.returnDamageDescription ? `<div><dt>Return notes</dt><dd>${escapeHTML(booking.returnDamageDescription)}</dd></div>` : ""}
-            <div><dt>Handover recorded</dt><dd>${escapeHTML(new Date(at).toLocaleString())}</dd></div>
+            <div><dt>Quoted total</dt><dd>$${Number(booking.amount).toFixed(2)}</dd></div>
           </dl>
         </article>`).join("")
-      : '<div class="manager-handover-empty">Pickup and return updates from staff will appear here.</div>';
+      : completedBookings.length && !showCompletedRentals
+        ? '<div class="manager-handover-empty">There are no active rentals. Select “Show completed rentals” to view past rentals.</div>'
+        : '<div class="manager-handover-empty">There are no active or completed rentals to display.</div>';
   }
 
   function exportHandoverCsv() {
@@ -387,7 +460,7 @@ export function initializeManagerDashboard() {
   }
 
   function periodCaption(period) {
-    return period === "week" ? "Selected week · demo data" : period === "year" ? "Selected year · demo data" : period === "custom" ? "Selected dates · demo data" : "This month · demo data";
+    return period === "week" ? "Selected week · live rentals" : period === "year" ? "Selected year · live rentals" : period === "custom" ? "Selected dates · live rentals" : "This month · live rentals";
   }
 
   function renderAnalytics() {
@@ -409,22 +482,22 @@ export function initializeManagerDashboard() {
         <div class="manager-chart-bars" aria-label="Revenue by month">
           ${months.map((month) => `<div class="manager-chart-bar"><span>$${month.amount}</span><i style="height:${Math.max(6, month.amount / maxAmount * 100)}%"></i><small>${escapeHTML(month.label)}</small></div>`).join("")}
         </div>
-        <strong>$${months.reduce((sum, month) => sum + month.amount, 0).toLocaleString()} recorded demo revenue</strong>
-        <span>Successful payments only · demo data</span>`;
+        <strong>$${months.reduce((sum, month) => sum + month.amount, 0).toLocaleString()} recorded revenue</strong>
+        <span>Paid transactions only; refunds are listed separately.</span>`;
     }
     const countByStatus = RESERVATION_STATUSES
       .map((status) => ({ status, count: state.reservations.filter((reservation) => reservation.status === status).length }))
       .filter((item) => item.count);
     root.querySelector('[data-chart="bookings"]').innerHTML = `
       <div class="manager-chart-breakdown">${countByStatus.map((item) => `<span><i class="manager-status manager-status--${statusClass(item.status)}">${escapeHTML(item.status)}</i><strong>${item.count}</strong></span>`).join("")}</div>
-      <strong>${state.reservations.length} sample reservations</strong><span>Counts update when you change reservation status.</span>`;
+      <strong>${state.reservations.length} live rentals</strong><span>Counts update when rental status changes.</span>`;
     const categories = new Map();
     for (const reservation of state.reservations.filter((item) => item.status === "Completed")) {
       categories.set(reservation.category, (categories.get(reservation.category) || 0) + 1);
     }
     root.querySelector('[data-chart="categories"]').innerHTML = `
-      <div class="manager-chart-breakdown">${[...categories].map(([category, count]) => `<span><i>${escapeHTML(category.replaceAll("-", " "))}</i><strong>${count}</strong></span>`).join("") || "<span>No completed demo rentals yet.</span>"}</div>
-      <strong>Completed demo rentals</strong><span>Category totals are calculated from sample rentals.</span>`;
+      <div class="manager-chart-breakdown">${[...categories].map(([category, count]) => `<span><i>${escapeHTML(category.replaceAll("-", " "))}</i><strong>${count}</strong></span>`).join("") || "<span>No completed rentals yet.</span>"}</div>
+      <strong>Completed rentals</strong><span>Category totals are calculated from live rental records.</span>`;
 
     const popular = new Map();
     for (const reservation of state.reservations.filter((item) => item.status === "Completed")) {
@@ -432,11 +505,11 @@ export function initializeManagerDashboard() {
     }
     for (const category of ["motorcycle", "bicycle"]) {
       const top = [...popular.entries()]
-        .filter(([vehicleId]) => state.vehicles.find((vehicle) => vehicle.id === vehicleId)?.category.includes(category))
+        .filter(([vehicleId]) => state.reservations.find((item) => item.vehicleId === vehicleId)?.category.includes(category))
         .sort((first, second) => second[1] - first[1])[0];
       const container = root.querySelector(`[data-popular="${category}"]`);
-      const vehicle = top && state.vehicles.find((item) => item.id === top[0]);
-      container.textContent = vehicle ? `${vehicle.name} · ${top[1]} completed rental${top[1] === 1 ? "" : "s"}` : "No completed demo rentals yet.";
+      const vehicle = top && state.reservations.find((item) => item.vehicleId === top[0]);
+      container.textContent = vehicle ? `${vehicle.vehicleName} · ${top[1]} completed rental${top[1] === 1 ? "" : "s"}` : "No completed rentals yet.";
     }
   }
 
@@ -445,22 +518,24 @@ export function initializeManagerDashboard() {
     const category = root.querySelector('[data-manager-filter="vehicle-category"]').value;
     const status = root.querySelector('[data-manager-filter="vehicle-status"]').value;
     const vehicles = state.vehicles.filter((vehicle) =>
-      `${vehicle.name} ${vehicle.brand} ${vehicle.model}`.toLowerCase().includes(query)
-      && vehicle.status !== "Rented"
+      `${vehicle.name} ${vehicle.plateNumber}`.toLowerCase().includes(query)
       && (!category || vehicle.category === category)
       && (!status || vehicle.status === status),
     );
     root.querySelector('[data-manager-empty="vehicles"]').hidden = vehicles.length > 0;
     root.querySelector('[data-manager-table="vehicles"]').innerHTML = vehicles.map((vehicle) => {
-      const statusControl = `<label class="manager-row-control"><span class="visually-hidden">Status for ${escapeHTML(vehicle.name)}</span><select aria-label="Status for ${escapeHTML(vehicle.name)}" data-vehicle-status="${escapeHTML(vehicle.id)}">${VEHICLE_STATUSES.map((value) => `<option${value === vehicle.status ? " selected" : ""}>${value}</option>`).join("")}</select><button class="manager-small-button" type="button" data-save-vehicle="${escapeHTML(vehicle.id)}">Save</button></label>`;
+      const ratePlan = vehicle.ratePlans[0];
+      const image = vehicle.photoPath
+        ? apiMediaUrl(vehicle.photoPath)
+        : "../../images/vehicle-placeholder.svg";
       return `
         <tr>
-          <td><strong>${escapeHTML(vehicle.name)}</strong><small class="manager-table__secondary">${escapeHTML(vehicle.brand)} · ${escapeHTML(vehicle.model)}</small></td>
+          <td><span class="manager-vehicle-cell"><img src="${escapeHTML(image)}" alt="" loading="lazy"><span><strong>${escapeHTML(vehicle.name)}</strong><small class="manager-table__secondary">${escapeHTML(vehicle.plateNumber)}</small></span></span></td>
           <td>${escapeHTML(vehicle.categoryLabel)}</td>
-          <td>$${Number(vehicle.pricePerDay).toFixed(2)}</td>
-          <td>$${Number(vehicle.deposit).toFixed(2)}</td>
+          <td>${ratePlan ? `$${ratePlan.pricePerDay.toFixed(2)}` : "—"}</td>
+          <td>${ratePlan ? `$${ratePlan.deposit.toFixed(2)}` : "—"}</td>
           <td><span class="manager-status manager-status--${statusClass(vehicle.status)}">${escapeHTML(vehicle.status)}</span></td>
-          <td>${statusControl}</td>
+          <td><div class="manager-row-control"><button class="manager-small-button" type="button" data-edit-vehicle="${escapeHTML(vehicle.id)}">Edit</button><button class="manager-small-button manager-small-button--danger" type="button" data-delete-vehicle="${escapeHTML(vehicle.id)}">Delete</button></div></td>
         </tr>`;
     }).join("");
   }
@@ -468,10 +543,22 @@ export function initializeManagerDashboard() {
   function renderReservations() {
     const query = root.querySelector('[data-manager-search="reservations"]').value.trim().toLowerCase();
     const status = root.querySelector('[data-manager-filter="reservation-status"]').value;
+    const sort = root.querySelector('[data-manager-filter="reservation-sort"]').value;
     const records = state.reservations.filter((item) =>
       `${item.id} ${item.customer.name} ${item.customer.email} ${item.vehicleName}`.toLowerCase().includes(query)
       && (!status || item.status === status),
-    );
+    ).sort((left, right) => {
+      if (sort === "name-asc") {
+        return left.customer.name.localeCompare(right.customer.name);
+      }
+      if (sort === "name-desc") {
+        return right.customer.name.localeCompare(left.customer.name);
+      }
+      if (sort === "vehicle") {
+        return left.vehicleName.localeCompare(right.vehicleName);
+      }
+      return right.startDate.localeCompare(left.startDate);
+    });
     root.querySelector('[data-manager-empty="reservations"]').hidden = records.length > 0;
     root.querySelector('[data-manager-table="reservations"]').innerHTML = records.map((item) => {
       const next = item.status === "Pending" ? "Confirm" : item.status === "Confirmed" ? "Start rental" : item.status === "Active Rental" ? "Complete" : "";
@@ -488,19 +575,66 @@ export function initializeManagerDashboard() {
 
   function renderPayments() {
     const query = root.querySelector('[data-manager-search="payments"]').value.trim().toLowerCase();
-    const type = root.querySelector('[data-manager-filter="payment-type"]').value;
+    const method = root.querySelector('[data-manager-filter="payment-method"]').value;
     const status = root.querySelector('[data-manager-filter="payment-status"]').value;
     const payments = getPayments().filter((payment) =>
       `${payment.id} ${payment.bookingId} ${payment.customer.name} ${payment.customer.email} ${payment.vehicleName || ""} ${payment.report?.staffName || ""}`.toLowerCase().includes(query)
-      && (!type || payment.type === type)
+      && (!method || payment.method === method)
       && (!status || payment.status === status),
     );
     root.querySelector('[data-manager-empty="payments"]').hidden = payments.length > 0;
     root.querySelector('[data-manager-table="payments"]').innerHTML = payments.map((payment) => `
       <tr><td><strong>${escapeHTML(payment.id)}</strong></td><td>${escapeHTML(payment.bookingId)}</td>
         <td>${escapeHTML(payment.customer.name)}<small class="manager-table__secondary">${escapeHTML(payment.customer.email || payment.customer.phone || "")}</small></td>
-        <td>${escapeHTML(payment.type)}</td><td>$${Number(payment.amount).toFixed(2)}</td><td>${formatDate(payment.date)}</td>
-        <td><span class="manager-status manager-status--${statusClass(payment.status)}">${escapeHTML(payment.status)}</span></td></tr>`).join("");
+        <td>${escapeHTML(payment.type)}</td><td>${escapeHTML(payment.method || "—")}</td>
+        <td>$${Number(payment.amount).toFixed(2)}</td><td>${formatDate(payment.date)}</td>
+        <td><span class="manager-status manager-status--${statusClass(payment.status)}">${escapeHTML(payment.status)}</span></td>
+        <td>${payment.status === "Paid" ? `<button class="manager-small-button" type="button" data-void-payment="${escapeHTML(payment.id)}">Void</button>` : "—"}</td></tr>`).join("");
+  }
+
+  async function refreshLiveData() {
+    try {
+      const [bookingResult, paymentResult, summaryResult, staffResult, vehicleResult] = await Promise.all([
+        api.bookings(),
+        api.payments(),
+        api.managerSummary(),
+        api.staff(),
+        api.vehicles(),
+      ]);
+      if (
+        !Array.isArray(bookingResult.bookings)
+        || !Array.isArray(paymentResult.payments)
+        || !summaryResult.summary
+        || !Array.isArray(staffResult.staff)
+        || !Array.isArray(vehicleResult.vehicles)
+      ) {
+        throw new Error("The backend returned an invalid manager dashboard response.");
+      }
+      state.reservations = bookingResult.bookings.map(mapApiBooking);
+      state.payments = paymentResult.payments.map(mapApiPayment);
+      state.staff = staffResult.staff.map(mapApiStaff);
+      state.vehicles = vehicleResult.vehicles.map(mapApiVehicle);
+      liveSummary = summaryResult.summary;
+      renderAll();
+      const statusBadge = root.querySelector("[data-manager-api-status]");
+      statusBadge.className = "manager-api-badge manager-api-badge--live";
+      statusBadge.innerHTML = "<span></span> Live API";
+      root.querySelector("[data-manager-api-alert]").innerHTML =
+        '<i class="fa-solid fa-circle-check" aria-hidden="true"></i><span><strong>Live backend connected.</strong> Rentals, payments, staff accounts, and overview totals are loaded from the system database.</span>';
+    } catch (error) {
+      state.reservations = [];
+      state.payments = [];
+      state.staff = [];
+      state.vehicles = [];
+      liveSummary = null;
+      renderAll();
+      showMessage(error instanceof Error ? error.message : "Live manager data could not be loaded.", true);
+      const statusBadge = root.querySelector("[data-manager-api-status]");
+      statusBadge.className = "manager-api-badge manager-api-badge--error";
+      statusBadge.innerHTML = "<span></span> API unavailable";
+      root.querySelector("[data-manager-api-alert]").innerHTML =
+        '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span><strong>Backend data unavailable.</strong> Check the API connection and try refreshing.</span>';
+    }
   }
 
   function renderStaff() {
@@ -518,7 +652,6 @@ export function initializeManagerDashboard() {
         <td>${escapeHTML(member.email)}<small class="manager-table__secondary">${escapeHTML(member.phone || "—")}</small></td>
         <td>${escapeHTML(member.role)}</td>
         <td><span class="manager-status manager-status--${statusClass(member.status)}">${escapeHTML(member.status)}</span></td>
-        <td>${escapeHTML(member.activity || "New account")}</td>
         <td>${member.role === "Staff" ? `<button class="manager-small-button" type="button" data-toggle-staff="${escapeHTML(member.id)}">${member.status === "Active" ? "Deactivate" : "Activate"}</button>` : "—"}</td></tr>`).join("");
   }
 
@@ -654,20 +787,6 @@ export function initializeManagerDashboard() {
     renderHandoverAlerts();
   }
 
-  function updateStaffStatus(member, status) {
-    const rawAccounts = window.localStorage.getItem(STAFF_ACCOUNTS_KEY);
-    const accounts = rawAccounts ? JSON.parse(rawAccounts) : [];
-    const account = accounts.find((item) => item.email.toLowerCase() === member.email.toLowerCase());
-    if (account) {
-      account.active = status === "Active";
-      window.localStorage.setItem(STAFF_ACCOUNTS_KEY, JSON.stringify(accounts));
-    }
-    member.status = status;
-    if (saveState()) {
-      renderAll();
-    }
-  }
-
   const sidebar = root.querySelector(".manager-sidebar");
   const toggle = root.querySelector("[data-manager-menu-toggle]");
   const scrim = root.querySelector("[data-manager-scrim]");
@@ -718,51 +837,7 @@ export function initializeManagerDashboard() {
     root.querySelector("#profile").scrollIntoView({ behavior: "smooth" });
     window.location.hash = "profile";
   });
-  root.querySelector("[data-export-handover]").addEventListener("click", exportHandoverCsv);
-  window.addEventListener("storage", (event) => {
-    if (event.key === VEHICLE_AVAILABILITY_STORAGE_KEY) {
-      try {
-        applyVehicleStatuses();
-        renderAll();
-        showMessage("Vehicle availability was updated in another dashboard.");
-      } catch (error) {
-        for (const vehicle of state.vehicles) {
-          vehicle.status = "Unavailable";
-        }
-        renderAll();
-        showMessage(`Vehicle availability could not be refreshed. ${error instanceof Error ? error.message : String(error)}`, true);
-      }
-      return;
-    }
-    if (event.key === STORAGE_KEY) {
-      try {
-        const updatedState = JSON.parse(event.newValue || "null");
-        if (!updatedState || !Array.isArray(updatedState.staff)) {
-          throw new Error("Saved manager staff data has an invalid format.");
-        }
-        state.staff = updatedState.staff;
-        renderStaff();
-        showMessage("Staff profile was updated in another dashboard.");
-      } catch (error) {
-        showMessage(`Staff profiles could not be refreshed. ${error instanceof Error ? error.message : String(error)}`, true);
-      }
-      return;
-    }
-    if (event.key !== STAFF_DASHBOARD_STORAGE_KEY) {
-      return;
-    }
-    try {
-      handoverBookings = parseHandoverBookings(event.newValue);
-      renderHandoverAlerts();
-      renderPayments();
-      renderCustomers();
-      renderOverview();
-      renderAnalytics();
-      showMessage("New staff pickup/return activity is available in the handover alerts.");
-    } catch (error) {
-      showMessage(`Staff handover alerts could not be refreshed. ${error instanceof Error ? error.message : String(error)}`, true);
-    }
-  });
+  root.querySelector("[data-export-handover]")?.addEventListener("click", exportHandoverCsv);
   root.querySelector("[data-manager-period]").addEventListener("change", (event) => {
     root.querySelector("[data-manager-date-range]").hidden = event.currentTarget.value !== "custom";
     renderOverview();
@@ -774,7 +849,7 @@ export function initializeManagerDashboard() {
       return;
     }
     renderOverview();
-    showMessage("Custom reporting dates applied to the demo overview.");
+    showMessage("Custom reporting dates applied to the live overview.");
   });
 
   root.querySelectorAll("[data-open-dialog]").forEach((button) => {
@@ -783,8 +858,19 @@ export function initializeManagerDashboard() {
       if (!(dialog instanceof HTMLDialogElement)) {
         throw new Error("The requested manager dialog is missing.");
       }
+      if (dialog.id === "vehicle-dialog") {
+        resetVehicleForm();
+      }
       dialog.showModal();
     });
+  });
+
+  const vehicleDeleteDialog = root.querySelector("[data-vehicle-delete-dialog]");
+  vehicleDeleteDialog.querySelector("[data-cancel-vehicle-delete]").addEventListener("click", () => {
+    vehicleDeleteDialog.close("cancel");
+  });
+  vehicleDeleteDialog.querySelector("[data-confirm-vehicle-delete]").addEventListener("click", () => {
+    vehicleDeleteDialog.close("confirm");
   });
 
   for (const input of root.querySelectorAll("[data-manager-search], [data-manager-filter]")) {
@@ -804,93 +890,100 @@ export function initializeManagerDashboard() {
     });
   }
 
-  root.querySelector('[data-manager-table="vehicles"]').addEventListener("click", (event) => {
-    const button = event.target.closest("[data-save-vehicle]");
-    if (!button) {
+  root.querySelector('[data-manager-table="vehicles"]').addEventListener("click", async (event) => {
+    const editButton = event.target.closest("[data-edit-vehicle]");
+    if (editButton) {
+      const vehicleToEdit = state.vehicles.find((item) => item.id === editButton.dataset.editVehicle);
+      if (!vehicleToEdit) {
+        showMessage("That vehicle is no longer in the active fleet.", true);
+        return;
+      }
+      openVehicleEditor(vehicleToEdit);
       return;
     }
+
+    const button = event.target.closest("[data-delete-vehicle]");
+    if (!button || button.disabled) {
+      return;
+    }
+
+    const vehicle = state.vehicles.find((item) => item.id === button.dataset.deleteVehicle);
+    if (!vehicle) {
+      showMessage("That vehicle is no longer in the active fleet.", true);
+      return;
+    }
+    if (!(await confirmVehicleRemoval(vehicle.name))) {
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Removing…";
     try {
-      applyVehicleStatuses();
+      const result = await api.deleteVehicle(vehicle.id);
+      await refreshLiveData();
+      showMessage(result.message || `${vehicle.name} removed from the active fleet.`);
     } catch (error) {
-      showMessage(`Vehicle availability could not be checked. ${error instanceof Error ? error.message : String(error)}`, true);
-      return;
-    }
-    const vehicle = state.vehicles.find((item) => item.id === button.dataset.saveVehicle);
-    const select = root.querySelector(`[data-vehicle-status="${CSS.escape(button.dataset.saveVehicle)}"]`);
-    if (!vehicle || !select || !VEHICLE_STATUSES.includes(select.value)) {
-      showMessage("That vehicle or status is no longer available.", true);
-      return;
-    }
-    if (vehicle.status === "Rented" && select.value !== "Rented") {
-      renderVehicles();
-      showMessage("Rented vehicles are updated when their rental is completed.", true);
-      return;
-    }
-    try {
-      saveVehicleStatus(vehicle.id, select.value);
-    } catch (error) {
-      showMessage(`Vehicle availability could not be saved. ${error instanceof Error ? error.message : String(error)}`, true);
-      return;
-    }
-    vehicle.status = select.value;
-    const persisted = saveState();
-    renderAll();
-    if (persisted) {
-      showMessage("Vehicle status updated in the local demo.");
+      showMessage(error instanceof Error ? error.message : "The vehicle could not be removed.", true);
+    } finally {
+      if (button.isConnected) {
+        button.disabled = false;
+        button.textContent = "Delete";
+      }
     }
   });
 
-  root.querySelector('[data-manager-table="reservations"]').addEventListener("click", (event) => {
+  root.querySelector('[data-manager-table="reservations"]').addEventListener("click", async (event) => {
     const button = event.target.closest("[data-reservation-action]");
     if (!button) {
       return;
     }
     const reservation = state.reservations.find((item) => item.id === button.dataset.reservationAction);
     if (!reservation) {
-      showMessage("That reservation is no longer available.", true);
+      showMessage("That rental is no longer available.", true);
       return;
     }
-    const nextStatus = { Pending: "Confirmed", Confirmed: "Active Rental", "Active Rental": "Completed" }[reservation.status];
-    if (!nextStatus) {
+    const action = {
+      Pending: { label: "Confirm", request: () => api.confirmBooking(reservation.id) },
+      Confirmed: { label: "Start rental", request: () => api.pickupBooking(reservation.id) },
+      "Active Rental": { label: "Complete", request: () => api.returnBooking(reservation.id, { note: "Return recorded by manager" }) },
+    }[reservation.status];
+    if (!action || !window.confirm(`${action.label} rental ${reservation.id}?`)) {
       return;
     }
+    button.disabled = true;
     try {
-      applyVehicleStatuses();
+      const result = await action.request();
+      await refreshLiveData();
+      showMessage(result.message || `Rental ${reservation.id} updated.`);
     } catch (error) {
-      showMessage(`Vehicle availability could not be checked. ${error instanceof Error ? error.message : String(error)}`, true);
-      return;
-    }
-    const vehicle = state.vehicles.find((item) => item.id === reservation.vehicleId);
-    if (nextStatus === "Active Rental") {
-      if (!vehicle || vehicle.status !== "Available") {
-        showMessage("This vehicle is not available and cannot start a rental.", true);
-        return;
-      }
-      try {
-        saveVehicleStatus(vehicle.id, "Rented");
-      } catch (error) {
-        showMessage(`Vehicle availability could not be saved. ${error instanceof Error ? error.message : String(error)}`, true);
-        return;
-      }
-      vehicle.status = "Rented";
-    } else if (nextStatus === "Completed" && vehicle?.status === "Rented") {
-      try {
-        saveVehicleStatus(vehicle.id, "Available");
-      } catch (error) {
-        showMessage(`Vehicle availability could not be saved. ${error instanceof Error ? error.message : String(error)}`, true);
-        return;
-      }
-      vehicle.status = "Available";
-    }
-    reservation.status = nextStatus;
-    const persisted = saveState();
-    renderAll();
-    if (persisted) {
-      showMessage(`Reservation ${reservation.id} moved to ${nextStatus} in the local demo.`);
+      showMessage(error instanceof Error ? error.message : "The rental could not be updated.", true);
+    } finally {
+      button.disabled = false;
     }
   });
 
-  root.querySelector('[data-manager-table="staff"]').addEventListener("click", (event) => {
+  root.querySelector('[data-manager-table="payments"]').addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-void-payment]");
+    if (!button) {
+      return;
+    }
+    const reason = window.prompt("Enter the reason for voiding this payment:");
+    if (!reason?.trim()) {
+      return;
+    }
+    button.disabled = true;
+    try {
+      const result = await api.voidPayment(button.dataset.voidPayment, reason.trim());
+      await refreshLiveData();
+      showMessage(result.message || "Payment voided.");
+    } catch (error) {
+      showMessage(error instanceof Error ? error.message : "The payment could not be voided.", true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  root.querySelector('[data-manager-table="staff"]').addEventListener("click", async (event) => {
     const button = event.target.closest("[data-toggle-staff]");
     if (!button) {
       return;
@@ -900,11 +993,20 @@ export function initializeManagerDashboard() {
       showMessage("That staff account is no longer available.", true);
       return;
     }
+    const isActive = member.status !== "Active";
+    const nextStatus = isActive ? "Active" : "Inactive";
+    if (!window.confirm(`${isActive ? "Activate" : "Deactivate"} ${member.name}'s staff account?`)) {
+      return;
+    }
+    button.disabled = true;
     try {
-      updateStaffStatus(member, member.status === "Active" ? "Inactive" : "Active");
-      showMessage(`Staff account ${member.status.toLowerCase()} in the local demo.`);
+      const result = await api.setStaffActive(member.id, isActive);
+      await refreshLiveData();
+      showMessage(result.message || `Staff account ${nextStatus.toLowerCase()}.`);
     } catch (error) {
-      showMessage(`Could not update this account. ${error instanceof Error ? error.message : String(error)}`, true);
+      showMessage(error instanceof Error ? error.message : "Could not update this staff account.", true);
+    } finally {
+      button.disabled = false;
     }
   });
 
@@ -924,40 +1026,82 @@ export function initializeManagerDashboard() {
     });
   }
 
-  root.querySelector("[data-manager-form='vehicle']").addEventListener("submit", (event) => {
+  const vehicleForm = root.querySelector("[data-manager-form='vehicle']");
+  const vehicleImageInput = vehicleForm.elements.namedItem("image");
+  const vehicleImagePreview = root.querySelector("[data-manager-image-previews]");
+  vehicleImageInput.addEventListener("change", async () => {
+    const file = vehicleImageInput.files?.[0];
+    if (!file) {
+      if (!editingVehicleId) {
+        vehicleImagePreview.replaceChildren();
+      }
+      return;
+    }
+    if (!file.type.startsWith("image/") || file.size > MAX_VEHICLE_IMAGE_BYTES) {
+      vehicleImageInput.value = "";
+      showMessage("Choose a PNG, JPEG, or WebP image no larger than 5 MB.", true);
+      return;
+    }
+    try {
+      const image = document.createElement("img");
+      image.src = await readImageDataUrl(file);
+      image.alt = "Vehicle image preview";
+      vehicleImagePreview.replaceChildren(image);
+    } catch (error) {
+      showMessage(error instanceof Error ? error.message : "Could not preview the vehicle image.", true);
+    }
+  });
+
+  vehicleForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
     if (!form.reportValidity()) {
       return;
     }
     const data = new FormData(form);
-    const categoryLabels = {
-      motorcycle: "Motorcycle",
-      "electric-motorcycle": "Electric motorcycle",
-      bicycle: "Bicycle",
-      "electric-bicycle": "Electric bicycle",
-    };
-    const name = String(data.get("name")).trim();
-    if (state.vehicles.some((vehicle) => vehicle.name.toLowerCase() === name.toLowerCase())) {
-      showMessage("A vehicle with that name already exists in the demo fleet.", true);
+    const file = vehicleImageInput.files?.[0];
+    if (
+      (!editingVehicleId && !file) ||
+      (file && (file.size > MAX_VEHICLE_IMAGE_BYTES || !["image/png", "image/jpeg", "image/webp"].includes(file.type)))
+    ) {
+      showMessage("Choose a PNG, JPEG, or WebP image no larger than 5 MB.", true);
       return;
     }
-    state.vehicles.push({
-      id: `demo-${Date.now()}`,
-      name,
-      brand: "Ridewise Demo",
-      model: "New listing",
-      category: String(data.get("category")),
-      categoryLabel: categoryLabels[data.get("category")],
-      pricePerDay: Number(data.get("dailyPrice")),
-      deposit: Number(data.get("deposit")),
-      status: "Available",
-    });
-    if (saveState()) {
-      form.reset();
+
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      const isEditing = Boolean(editingVehicleId);
+      const vehicleId = editingVehicleId;
+      const vehicleData = {
+        name: String(data.get("name")).trim(),
+        plateNumber: String(data.get("plateNumber")).trim(),
+        category: String(data.get("category")),
+        year: String(data.get("year")).trim() || null,
+        color: String(data.get("color")).trim(),
+        ratePlanId: String(data.get("ratePlanId")).trim() || null,
+        ratePlanName: String(data.get("ratePlanName")).trim(),
+        pricePerDay: Number(data.get("dailyPrice")),
+        extraHourRate: Number(data.get("extraHourRate")),
+        deposit: Number(data.get("deposit")),
+        kmLimit24h: Number(data.get("kmLimit24h")),
+      };
+      if (file) {
+        vehicleData.photoDataUrl = await readImageDataUrl(file);
+      }
+      const result = isEditing
+        ? await api.updateVehicle(vehicleId, vehicleData)
+        : await api.createVehicle(vehicleData);
+      await refreshLiveData();
+      resetVehicleForm();
       document.getElementById("vehicle-dialog").close();
-      renderAll();
-      showMessage("Vehicle added to the local demo fleet.");
+      showMessage(result.message || (isEditing
+        ? "Vehicle information updated."
+        : "Vehicle added to the fleet."));
+    } catch (error) {
+      showMessage(error instanceof Error ? error.message : "Vehicle could not be added.", true);
+    } finally {
+      submit.disabled = false;
     }
   });
 
@@ -980,48 +1124,16 @@ export function initializeManagerDashboard() {
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
     try {
-      const savedAccounts = JSON.parse(window.localStorage.getItem(STAFF_ACCOUNTS_KEY) || "[]");
-      if (!Array.isArray(savedAccounts)) {
-        throw new Error("Saved demo staff accounts have an invalid format.");
-      }
-      if (savedAccounts.some((account) => account.email.toLowerCase() === email)
-        || state.staff.some((member) => member.email.toLowerCase() === email)
-        || ["staff.demo@ridewise.test", "manager.demo@ridewise.test"].includes(email)) {
-        throw new Error("A staff or demo account already uses that email address.");
-      }
-      const account = {
-        id: `ST-${Date.now()}`,
-        name: String(data.get("name")).trim(),
+      const result = await api.createStaff({
+        fullName: String(data.get("name")).trim(),
         email,
         phone: String(data.get("phone")).trim(),
-        role: "STAFF",
-        active: true,
-        passwordRecord: await createDemoPasswordRecord(password),
-      };
-      const previousAccounts = window.localStorage.getItem(STAFF_ACCOUNTS_KEY);
-      window.localStorage.setItem(STAFF_ACCOUNTS_KEY, JSON.stringify([...savedAccounts, account]));
-      state.staff.push({
-        id: account.id,
-        name: account.name,
-        email: account.email,
-        phone: account.phone,
-        role: "Staff",
-        status: "Active",
-        activity: "New account",
+        password,
       });
-      if (!saveState()) {
-        state.staff.pop();
-        if (previousAccounts === null) {
-          window.localStorage.removeItem(STAFF_ACCOUNTS_KEY);
-        } else {
-          window.localStorage.setItem(STAFF_ACCOUNTS_KEY, previousAccounts);
-        }
-        return;
-      }
+      await refreshLiveData();
       form.reset();
       document.getElementById("staff-dialog").close();
-      renderAll();
-      showMessage("Staff account created. They can now sign in on this browser using the email and password.");
+      showMessage(result.message || "Staff account created. Share the initial password securely.");
     } catch (error) {
       showMessage(error instanceof Error ? error.message : String(error), true);
     } finally {
@@ -1110,11 +1222,20 @@ export function initializeManagerDashboard() {
     }
   });
 
+  root.querySelector("[data-toggle-completed-rentals]").addEventListener("click", () => {
+    showCompletedRentals = !showCompletedRentals;
+    renderHandoverAlerts();
+  });
+
   for (const button of root.querySelectorAll("[data-manager-action]")) {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", async () => {
       const action = button.dataset.managerAction;
+      if (["load-report", "load-reservations", "load-payments"].includes(action)) {
+        await refreshLiveData();
+        return;
+      }
       if (action === "change-password") {
-        showMessage("A manager password cannot be changed in this frontend-only demo.", true);
+        showMessage("Password changes are not available from this screen.", true);
         return;
       }
       if (action === "reset-policies") {
@@ -1131,7 +1252,8 @@ export function initializeManagerDashboard() {
   }
 
   root.querySelector("[data-manager-logout]").addEventListener("click", () => {
-    if (window.confirm("This is a local demo without a secure manager session. Return to the sign-in page?")) {
+    if (window.confirm("Sign out of your manager account?")) {
+      logout();
       window.location.href = "../../pages/login.html";
     }
   });
@@ -1145,7 +1267,8 @@ export function initializeManagerDashboard() {
     profilePreview.src = state.profile.photo;
     profilePreview.hidden = false;
   }
-  root.querySelector("[data-manager-api-alert]").innerHTML = '<i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><strong>Demo mode · saved only in this browser.</strong> These sample records and actions let you test the dashboard. Local demo staff accounts are not secure authentication and must not be used in production.</span>';
+  root.querySelector("[data-manager-api-alert]").innerHTML = '<i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><strong>Connecting to the live backend…</strong> Rental records, payments, and summary totals load from the system database.</span>';
   root.querySelector("[data-manager-period]").dispatchEvent(new Event("change"));
   renderAll();
+  refreshLiveData();
 }

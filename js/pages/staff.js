@@ -1,13 +1,13 @@
-import { createStaffDemoData } from "../data/staff-demo.js";
 import {
   createDemoPasswordRecord,
   DEMO_STAFF_SESSION_KEY,
   STAFF_ACCOUNTS_KEY,
   verifyDemoPassword,
 } from "../services/demo-auth.js";
+import { api, apiMediaUrl, getCurrentUser, getToken, logout } from "../services/api.js";
+import { mapApiBooking, mapApiVehicle } from "../services/api-mappers.js";
 import {
   SHARED_VEHICLE_STATUSES,
-  VEHICLE_AVAILABILITY_STORAGE_KEY,
   readVehicleStatuses,
   saveVehicleStatus,
   seedVehicleStatuses,
@@ -22,8 +22,8 @@ const REPORT_STATUSES = ["Open", "In progress", "Resolved"];
 const SECTION_TITLES = {
   overview: "Overview",
   bookings: "Rental management",
-  handover: "Vehicle handover",
-  vehicles: "Vehicle status",
+  vehicles: "Available vehicles",
+  "vehicle-status": "Vehicle status",
   "damage-reports": "Damage reports",
   customers: "Customer management",
   profile: "Staff profile",
@@ -52,6 +52,10 @@ function localDateValue(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+function localDateTimeValue(date) {
+  return `${localDateValue(date)}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
 function getRentalDays(startDate, endDate) {
   const start = Date.parse(`${startDate}T00:00:00Z`);
   const end = Date.parse(`${endDate}T00:00:00Z`);
@@ -73,42 +77,20 @@ function errorText(error) {
   return error instanceof Error ? error.message : "An unexpected error occurred.";
 }
 
-function readDemoState(onError) {
-  const defaultState = createStaffDemoData();
-
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (!saved) {
-      return defaultState;
-    }
-
-    const parsed = JSON.parse(saved);
-    if (
-      !parsed ||
-      !Array.isArray(parsed.bookings) ||
-      !Array.isArray(parsed.vehicles) ||
-      !Array.isArray(parsed.damageReports) ||
-      typeof parsed.profile !== "object"
-    ) {
-      throw new Error("Saved demo data has an invalid format.");
-    }
-
-    return {
-      bookings: parsed.bookings,
-      vehicles: parsed.vehicles,
-      damageReports: parsed.damageReports,
-      profile: { ...defaultState.profile, ...parsed.profile },
-    };
-  } catch (error) {
-    onError(`Saved demo data could not be loaded. Showing the original demo records instead. ${errorText(error)}`);
-    return defaultState;
-  }
-}
-
 export function initializeStaffDashboard(rootPath) {
   const root = document.querySelector("[data-staff-dashboard]");
   if (!root) {
     throw new Error("The staff dashboard root element is missing.");
+  }
+  const currentUser = getCurrentUser();
+  if (
+    !getToken()
+    || !currentUser
+    || !["staff", "manager", "owner", "admin"].includes(String(currentUser.role).toLowerCase())
+  ) {
+    logout();
+    window.location.replace(`${rootPath}pages/login.html`);
+    return;
   }
 
   const toast = root.querySelector("[data-staff-toast]");
@@ -128,37 +110,31 @@ export function initializeStaffDashboard(rootPath) {
     errorBanner.hidden = false;
   };
 
-  let state = readDemoState(showLoadError);
-  try {
-    const statuses = seedVehicleStatuses(state.vehicles);
-    for (const vehicle of state.vehicles) {
-      vehicle.status = statuses.get(vehicle.id);
-    }
-  } catch (error) {
-    for (const vehicle of state.vehicles) {
-      vehicle.status = "Unavailable";
-    }
-    showLoadError(`Vehicle availability could not be synchronized. ${errorText(error)}`);
-  }
-  try {
-    const session = JSON.parse(window.sessionStorage.getItem(DEMO_STAFF_SESSION_KEY) || "null");
-    if (session && typeof session.name === "string" && typeof session.email === "string") {
-      state.profile = {
-        ...state.profile,
-        name: session.name,
-        email: session.email,
-        phone: typeof session.phone === "string" ? session.phone : "",
-      };
-    }
-  } catch (error) {
-    showLoadError(`Local demo staff profile could not be loaded. ${errorText(error)}`);
-  }
+  let state = {
+    bookings: [],
+    vehicles: [],
+    vehicleLoadError: "",
+    vehicleAvailabilityLoading: false,
+    fleetVehicles: [],
+    fleetVehicleLoadError: "",
+    damageReports: [],
+    profile: {
+      name: currentUser.fullName,
+      email: currentUser.email,
+      phone: "",
+      photo: "",
+    },
+  };
   const imageFallbackUrl = new URL("../../images/vehicle-placeholder.svg", import.meta.url).href;
   const objectUrls = new Map();
 
   function saveDemoState() {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        ...state,
+        bookings: [],
+        profile: {},
+      }));
       return true;
     } catch (error) {
       showMessage(`This demo change is only available until this page closes. ${errorText(error)}`, true);
@@ -234,8 +210,8 @@ export function initializeStaffDashboard(rootPath) {
       bookingsToday: state.bookings.filter((booking) => booking.startDate === dateKey && !["Rejected", "Cancelled"].includes(booking.status)).length,
       pending: state.bookings.filter((booking) => booking.status === "Pending").length,
       confirmed: state.bookings.filter((booking) => booking.status === "Confirmed").length,
-      rented: state.vehicles.filter((vehicle) => vehicle.status === "Rented").length,
-      available: state.vehicles.filter((vehicle) => vehicle.status === "Available").length,
+      rented: state.bookings.filter((booking) => booking.status === "Active Rental").length,
+      available: state.vehicles.length,
       returnsToday: state.bookings.filter((booking) => booking.status === "Active Rental" && booking.returnDate === dateKey).length,
     };
 
@@ -294,9 +270,31 @@ export function initializeStaffDashboard(rootPath) {
   function renderBookings() {
     const query = root.querySelector("[data-booking-search]").value.trim().toLowerCase();
     const selectedStatus = root.querySelector("[data-booking-filter]").value;
+    const sort = root.querySelector("[data-booking-sort]").value;
+    for (const chip of root.querySelectorAll("[data-booking-status-chip]")) {
+      const status = chip.dataset.bookingStatusChip;
+      const count = status
+        ? state.bookings.filter((booking) => booking.status === status).length
+        : state.bookings.length;
+      chip.querySelector("[data-booking-status-count]").textContent = String(count);
+      const selected = status === selectedStatus;
+      chip.classList.toggle("is-active", selected);
+      chip.setAttribute("aria-pressed", String(selected));
+    }
     const bookings = state.bookings.filter((booking) => {
       const searchable = `${booking.id} ${booking.customer.name} ${booking.customer.email} ${booking.customer.phone} ${booking.vehicleName}`.toLowerCase();
       return searchable.includes(query) && (!selectedStatus || booking.status === selectedStatus);
+    }).sort((left, right) => {
+      if (sort === "name-asc") {
+        return left.customer.name.localeCompare(right.customer.name);
+      }
+      if (sort === "name-desc") {
+        return right.customer.name.localeCompare(left.customer.name);
+      }
+      if (sort === "vehicle") {
+        return left.vehicleName.localeCompare(right.vehicleName);
+      }
+      return right.startDate.localeCompare(left.startDate);
     });
 
     root.querySelector("[data-bookings-empty]").hidden = bookings.length > 0;
@@ -305,6 +303,12 @@ export function initializeStaffDashboard(rootPath) {
       const actions = booking.status === "Pending"
         ? `<button class="staff-small-button staff-small-button--approve" type="button" data-booking-action="confirm" data-booking-id="${escapeHTML(booking.id)}">Confirm</button>
            <button class="staff-small-button staff-small-button--reject" type="button" data-booking-action="reject" data-booking-id="${escapeHTML(booking.id)}">Reject</button>`
+        : "";
+      const returnAction = booking.status === "Active Rental"
+        ? `<button class="staff-small-button staff-small-button--return" type="button" data-booking-action="return" data-booking-id="${escapeHTML(booking.id)}">Return</button>`
+        : "";
+      const pickupAction = booking.status === "Confirmed"
+        ? `<button class="staff-small-button staff-small-button--approve" type="button" data-booking-action="pickup" data-booking-id="${escapeHTML(booking.id)}">Pickup</button>`
         : "";
 
       return `
@@ -316,6 +320,8 @@ export function initializeStaffDashboard(rootPath) {
           <td><span class="staff-status staff-status--${statusClass(booking.status)}">${escapeHTML(booking.status)}</span></td>
           <td><div class="staff-row-actions">
             <button class="staff-small-button" type="button" data-booking-action="details" data-booking-id="${escapeHTML(booking.id)}">Details</button>
+            ${pickupAction}
+            ${returnAction}
             ${actions}
           </div></td>
         </tr>
@@ -334,18 +340,21 @@ export function initializeStaffDashboard(rootPath) {
 
   function renderHandoverOptions() {
     const returnSelect = root.querySelector("[data-return-booking]");
-    const vehicleSelect = root.querySelector("[data-pickup-vehicle-type]");
+    const pickupSelect = root.querySelector("[data-pickup-booking]");
+    const pickupOptions = state.bookings
+      .filter((booking) => booking.status === "Confirmed")
+      .map((booking) => ({
+        value: booking.id,
+        label: `${booking.id} · ${booking.customer.name} · ${booking.vehicleName}`,
+      }));
     const returnOptions = state.bookings
       .filter((booking) => booking.status === "Active Rental")
       .map((booking) => ({
         value: booking.id,
         label: `${booking.id} · ${booking.customer.name} · ${booking.vehicleName}`,
       }));
-    const availableVehicles = state.vehicles
-      .filter((vehicle) => vehicle.status === "Available")
-      .map((vehicle) => ({ value: vehicle.id, label: vehicle.name }));
+    setOptions(pickupSelect, pickupOptions, pickupOptions.length ? "Select a confirmed rental" : "No confirmed rentals to pick up");
     setOptions(returnSelect, returnOptions, returnOptions.length ? "Select an active rental" : "No active rentals to return");
-    setOptions(vehicleSelect, availableVehicles, "Select a vehicle");
     updateReturnCustomerSummary();
   }
 
@@ -363,7 +372,7 @@ export function initializeStaffDashboard(rootPath) {
     root.querySelector("[data-return-date]").textContent = formatDate(booking.returnDate);
     summary.textContent = customer?.identityCardNumber
       ? `Pickup details · ${customer.name} · ${customer.phone} · ID ${customer.identityCardNumber} · ${booking.categoryLabel}`
-      : "Customer identity details were not recorded for this older demo rental.";
+      : "No customer identity details are recorded on this rental.";
   }
 
   function attachImageFallback(container) {
@@ -384,30 +393,136 @@ export function initializeStaffDashboard(rootPath) {
     const category = root.querySelector("[data-vehicle-filter]").value;
     const vehicles = state.vehicles.filter((vehicle) => {
       const searchable = `${vehicle.name} ${vehicle.categoryLabel}`.toLowerCase();
-      return vehicle.status !== "Rented"
-        && searchable.includes(query)
+      return searchable.includes(query)
         && (!category || vehicle.category === category);
     });
 
+    root.querySelector("[data-vehicle-total]").textContent = String(state.vehicles.length);
     root.querySelector("[data-vehicles-empty]").hidden = vehicles.length > 0;
+    root.querySelector("[data-vehicles-empty-message]").textContent = state.vehicleLoadError
+      || (state.vehicles.length && !vehicles.length
+        ? "No vehicles match the selected filter."
+        : "No available motorcycles or bicycles for those dates.");
     root.querySelector("[data-vehicles-table]").innerHTML = vehicles.map((vehicle) => {
-      const statusControl = `<div class="staff-row-actions">
-             <select aria-label="Update status for ${escapeHTML(vehicle.name)}" data-vehicle-status="${escapeHTML(vehicle.id)}">
-               ${VEHICLE_STATUSES.filter((status) => status !== "Rented").map((status) => `<option${vehicle.status === status ? " selected" : ""}>${status}</option>`).join("")}
-             </select>
-             <button class="staff-small-button" type="button" data-vehicle-update="${escapeHTML(vehicle.id)}">Save</button>
-           </div>`;
+      const image = vehicle.photoPath ? apiMediaUrl(vehicle.photoPath) : imageFallbackUrl;
+      const rates = vehicle.ratePlans.length
+        ? vehicle.ratePlans.map((plan) => `
+          <span class="staff-table__primary">${escapeHTML(plan.name)} · $${plan.pricePerDay.toFixed(2)} / 24h</span>
+          <span class="staff-table__secondary">Deposit $${plan.deposit.toFixed(2)}</span>
+        `).join("")
+        : '<span class="staff-table__secondary">No rate plan configured</span>';
 
       return `
         <tr>
-          <td><span class="staff-vehicle-cell"><img src="${escapeHTML(vehicle.image)}" alt="" loading="lazy" data-staff-image><span><span class="staff-table__primary">${escapeHTML(vehicle.name)}</span><span class="staff-table__secondary">${escapeHTML(vehicle.id)}</span></span></span></td>
+          <td><span class="staff-vehicle-cell"><img src="${escapeHTML(image)}" alt="" loading="lazy" data-staff-image><span><span class="staff-table__primary">${escapeHTML(vehicle.name)}</span><span class="staff-table__secondary">${escapeHTML(vehicle.plateNumber)}</span></span></span></td>
           <td>${escapeHTML(vehicle.categoryLabel)}</td>
-          <td><span class="staff-status staff-status--${statusClass(vehicle.status)}">${escapeHTML(vehicle.status)}</span></td>
-          <td>${statusControl}</td>
+          <td>${rates}</td>
+          <td><span class="staff-status staff-status--available">Available</span></td>
         </tr>
       `;
     }).join("");
     attachImageFallback(root.querySelector("[data-vehicles-table]"));
+  }
+
+  function renderVehicleStatuses() {
+    const query = root.querySelector("[data-vehicle-status-search]").value.trim().toLowerCase();
+    const category = root.querySelector("[data-vehicle-status-filter]").value;
+    const vehicles = state.fleetVehicles.filter((vehicle) => {
+      const searchable = `${vehicle.name} ${vehicle.plateNumber} ${vehicle.categoryLabel}`.toLowerCase();
+      return searchable.includes(query) && (!category || vehicle.category === category);
+    });
+
+    root.querySelector("[data-vehicle-status-total]").textContent = String(state.fleetVehicles.length);
+    root.querySelector("[data-vehicle-status-empty]").hidden = vehicles.length > 0;
+    root.querySelector("[data-vehicle-status-empty-message]").textContent =
+      state.fleetVehicleLoadError
+      || (state.fleetVehicles.length && !vehicles.length
+        ? "No vehicles match the selected filter."
+        : "Motorcycle and bicycle inventory will appear here.");
+    root.querySelector("[data-vehicle-status-table]").innerHTML = vehicles.map((vehicle) => {
+      const isRented = vehicle.status === "Rented";
+      const statusOptions = isRented
+        ? '<option value="rented" selected disabled>Rented</option>'
+        : ["Available", "Maintenance", "Damaged", "Unavailable"].map((status) => `
+          <option value="${status.toLowerCase()}" ${vehicle.status === status ? "selected" : ""}>${status}</option>
+        `).join("");
+      const currentStatus = vehicle.status.toLowerCase();
+
+      return `
+        <tr>
+          <td><span class="staff-table__primary">${escapeHTML(vehicle.name)}</span><span class="staff-table__secondary">${escapeHTML(vehicle.plateNumber)}</span></td>
+          <td>${escapeHTML(vehicle.categoryLabel)}</td>
+          <td><span class="staff-status staff-status--${statusClass(vehicle.status)}">${escapeHTML(vehicle.status)}</span></td>
+          <td><div class="staff-row-actions">
+            <select aria-label="Update status for ${escapeHTML(vehicle.name)}" data-vehicle-status-select="${escapeHTML(vehicle.id)}" data-current-status="${escapeHTML(currentStatus)}" ${isRented ? "disabled" : ""}>${statusOptions}</select>
+            <button class="staff-small-button" type="button" data-vehicle-status-save="${escapeHTML(vehicle.id)}" ${isRented ? "disabled title=\"Active rentals control the Rented status\"" : "disabled"}>Save</button>
+          </div></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function renderReservationVehicleOptions() {
+    const selects = [...root.querySelectorAll("[data-reservation-vehicle]")];
+    const selectedIds = selects.map((select) => select.value).filter(Boolean);
+    const availableVehicles = state.vehicles.filter((vehicle) => vehicle.ratePlans.length);
+    const addVehicleButton = root.querySelector("[data-add-reservation-vehicle]");
+    const availabilityMessage = root.querySelector("[data-reservation-vehicle-message]");
+
+    for (const select of selects) {
+      const previousValue = select.value;
+      const options = availableVehicles
+        .filter((vehicle) => !selectedIds.includes(vehicle.id) || vehicle.id === previousValue)
+        .map((vehicle) => ({
+          value: vehicle.id,
+          label: `${vehicle.name} · ${vehicle.categoryLabel} · ${vehicle.plateNumber}`,
+        }));
+      setOptions(
+        select,
+        options,
+        options.length
+          ? "Select an available vehicle"
+          : state.vehicles.length
+            ? "No rate plan configured for available vehicles"
+            : "No vehicles available for those dates",
+        previousValue,
+      );
+      renderReservationRatePlanOptions(select.closest(".staff-reservation-vehicle-row"));
+      select.closest(".staff-reservation-vehicle-row")
+        .querySelector("[data-remove-reservation-vehicle]").hidden = selects.length === 1;
+    }
+
+    const noMoreVehicles = selects.length >= availableVehicles.length;
+    addVehicleButton.disabled = state.vehicleAvailabilityLoading || noMoreVehicles;
+
+    if (state.vehicleAvailabilityLoading) {
+      availabilityMessage.textContent = "Checking vehicle availability for these dates...";
+    } else if (state.vehicleLoadError) {
+      availabilityMessage.textContent = state.vehicleLoadError;
+    } else if (availableVehicles.length === 0) {
+      availabilityMessage.textContent = "No vehicles are available for the selected dates.";
+    } else if (noMoreVehicles) {
+      availabilityMessage.textContent = availableVehicles.length === 1
+        ? "Only one vehicle is available for the selected dates."
+        : `You can add up to ${availableVehicles.length} vehicles for the selected dates.`;
+    } else {
+      availabilityMessage.textContent = "";
+    }
+    availabilityMessage.hidden = !availabilityMessage.textContent;
+  }
+
+  function renderReservationRatePlanOptions(row) {
+    const vehicleId = row.querySelector("[data-reservation-vehicle]").value;
+    const vehicle = state.vehicles.find((item) => item.id === vehicleId);
+    const plans = vehicle?.ratePlans ?? [];
+    setOptions(
+      row.querySelector("[data-reservation-rate-plan]"),
+      plans.map((plan) => ({
+        value: plan.id,
+        label: `${plan.name} · $${plan.pricePerDay.toFixed(2)} / 24h · $${plan.deposit.toFixed(2)} deposit`,
+      })),
+      plans.length ? "Select a rate plan" : "Select a vehicle first",
+    );
   }
 
   function renderDamageReports() {
@@ -473,10 +588,11 @@ export function initializeStaffDashboard(rootPath) {
 
     root.querySelector("[data-customers-empty]").hidden = customers.length > 0;
     root.querySelector("[data-customers-table]").innerHTML = customers.map((customer) => {
-      const bookings = getCustomerBookings(customer);
+      const bookings = getCustomerBookings(customer)
+        .sort((left, right) => right.startDate.localeCompare(left.startDate));
       return `
         <tr>
-          <td><span class="staff-table__primary">${escapeHTML(customer.name)}</span><span class="staff-table__secondary">Demo customer</span></td>
+          <td><span class="staff-table__primary">${escapeHTML(customer.name)}</span><span class="staff-table__secondary">Customer record</span></td>
           <td><span class="staff-table__primary">${escapeHTML(customer.email || "Walk-in customer")}</span><span class="staff-table__secondary">${escapeHTML(customer.phone)}</span></td>
           <td>${bookings.length} rental${bookings.length === 1 ? "" : "s"}</td>
           <td><button class="staff-small-button" type="button" data-customer-details="${escapeHTML(customerKey(customer))}">View history</button></td>
@@ -497,6 +613,8 @@ export function initializeStaffDashboard(rootPath) {
     renderBookings();
     renderHandoverOptions();
     renderVehicles();
+    renderVehicleStatuses();
+    renderReservationVehicleOptions();
     renderDamageReports();
     renderDamageOptions();
     renderCustomers();
@@ -508,7 +626,7 @@ export function initializeStaffDashboard(rootPath) {
     const details = dialog.querySelector("[data-booking-details]");
     const report = booking.paymentReport;
     details.innerHTML = `
-      <span class="staff-overline">DEMO BOOKING · ${escapeHTML(booking.id)}</span>
+      <span class="staff-overline">LIVE RENTAL · ${escapeHTML(booking.id)}</span>
       <h2>${escapeHTML(booking.customer.name)}</h2>
       <div class="staff-dialog__grid">
         <div class="staff-dialog__item"><small>Email</small><strong>${escapeHTML(booking.customer.email || "Not provided")}</strong></div>
@@ -527,7 +645,7 @@ export function initializeStaffDashboard(rootPath) {
           <div class="staff-dialog__item"><small>Return photos</small><strong>${escapeHTML(report.returnPhotoNames?.join(", ") || "None uploaded")}</strong></div>
         ` : ""}
       </div>
-      <p class="staff-dialog__note">${report ? "Payment report is saved in this browser for the local demo." : "Customer and booking information is sample data for this demo."}</p>
+      <p class="staff-dialog__note">Rental and customer information is loaded from the backend.</p>
     `;
     dialog.showModal();
   }
@@ -543,7 +661,7 @@ export function initializeStaffDashboard(rootPath) {
     const dialog = document.querySelector("[data-booking-dialog]");
     const details = dialog.querySelector("[data-booking-details]");
     details.innerHTML = `
-      <span class="staff-overline">DEMO CUSTOMER HISTORY</span>
+      <span class="staff-overline">CUSTOMER RENTAL HISTORY</span>
       <h2>${escapeHTML(customer.name)}</h2>
       <p class="staff-dialog__contact">${escapeHTML(customer.email || "Walk-in customer")} · ${escapeHTML(customer.phone)}</p>
       <div class="staff-customer-history">
@@ -586,10 +704,240 @@ export function initializeStaffDashboard(rootPath) {
     root.querySelector(`[data-photo-preview="${input.dataset.photoInput}"]`).replaceChildren();
   }
 
+  async function refreshLiveBookings() {
+    try {
+      const result = await api.bookings();
+      if (!Array.isArray(result.bookings)) {
+        throw new Error("The backend returned an invalid rentals response.");
+      }
+      state.bookings = result.bookings.map(mapApiBooking);
+      errorBanner.hidden = true;
+      errorBanner.textContent = "";
+    } catch (error) {
+      state.bookings = [];
+      showLoadError(`Live rentals could not be loaded. ${errorText(error)}`);
+    }
+    await refreshFleetVehicles();
+    renderAll();
+  }
+
+  let fleetRequestSequence = 0;
+  async function refreshFleetVehicles() {
+    const requestSequence = ++fleetRequestSequence;
+    try {
+      const result = await api.vehicles();
+      if (!Array.isArray(result.vehicles)) {
+        throw new Error("The backend returned an invalid vehicle inventory response.");
+      }
+      if (requestSequence !== fleetRequestSequence) {
+        return;
+      }
+      state.fleetVehicles = result.vehicles.map(mapApiVehicle);
+      state.fleetVehicleLoadError = "";
+    } catch (error) {
+      if (requestSequence !== fleetRequestSequence) {
+        return;
+      }
+      state.fleetVehicles = [];
+      state.fleetVehicleLoadError = `Vehicle status could not be loaded. ${errorText(error)}`;
+    }
+    renderAll();
+  }
+
+  let vehicleRequestSequence = 0;
+  async function refreshAvailableVehicles() {
+    const requestSequence = ++vehicleRequestSequence;
+    const form = root.querySelector("[data-reservation-form]");
+    const pickupAt = form.elements.namedItem("pickupAt").value;
+    const dueAt = form.elements.namedItem("dueAt").value;
+
+    if (!pickupAt || !dueAt || dueAt <= pickupAt) {
+      state.vehicles = [];
+      state.vehicleAvailabilityLoading = false;
+      state.vehicleLoadError = pickupAt && dueAt
+        ? "Return time must be after pickup."
+        : "";
+      renderAll();
+      return;
+    }
+
+    state.vehicleAvailabilityLoading = true;
+    state.vehicleLoadError = "";
+    renderReservationVehicleOptions();
+    try {
+      const result = await api.availableVehicles(pickupAt, dueAt);
+      if (!Array.isArray(result.vehicles)) {
+        throw new Error("The backend returned an invalid vehicle response.");
+      }
+      if (requestSequence !== vehicleRequestSequence) {
+        return;
+      }
+      state.vehicles = result.vehicles.map(mapApiVehicle);
+      state.vehicleAvailabilityLoading = false;
+      state.vehicleLoadError = "";
+    } catch (error) {
+      if (requestSequence !== vehicleRequestSequence) {
+        return;
+      }
+      state.vehicles = [];
+      state.vehicleAvailabilityLoading = false;
+      state.vehicleLoadError = `Available vehicles could not be loaded. ${errorText(error)}`;
+    }
+    renderAll();
+  }
+
+  function setupNewReservation() {
+    const form = root.querySelector("[data-reservation-form]");
+    const vehicleList = root.querySelector("[data-reservation-vehicles]");
+    const vehicleTemplate = root.querySelector("[data-reservation-vehicle-template]");
+    const reservationDialog = root.querySelector("[data-new-rent-dialog]");
+    const pickupAt = form.elements.namedItem("pickupAt");
+    const dueAt = form.elements.namedItem("dueAt");
+    const pickupDefault = new Date();
+    pickupDefault.setSeconds(0, 0);
+    const returnDefault = new Date(pickupDefault);
+    returnDefault.setDate(returnDefault.getDate() + 1);
+    pickupAt.value = localDateTimeValue(pickupDefault);
+    pickupAt.readOnly = true;
+    dueAt.value = localDateTimeValue(returnDefault);
+
+    const addVehicleRow = () => {
+      vehicleList.append(vehicleTemplate.content.cloneNode(true));
+      renderReservationVehicleOptions();
+    };
+    const resetVehicleRows = () => {
+      vehicleList.replaceChildren();
+      addVehicleRow();
+    };
+
+    const dateChanged = () => {
+      dueAt.setCustomValidity("");
+      void refreshAvailableVehicles();
+    };
+    dueAt.addEventListener("change", dateChanged);
+    vehicleList.addEventListener("change", (event) => {
+      if (event.target.matches("[data-reservation-vehicle]")) {
+        renderReservationVehicleOptions();
+      }
+    });
+    vehicleList.addEventListener("click", (event) => {
+      if (!event.target.closest("[data-remove-reservation-vehicle]")) {
+        return;
+      }
+      const rows = vehicleList.querySelectorAll(".staff-reservation-vehicle-row");
+      if (rows.length > 1) {
+        event.target.closest(".staff-reservation-vehicle-row").remove();
+        renderReservationVehicleOptions();
+      }
+    });
+    root.querySelector("[data-add-reservation-vehicle]").addEventListener("click", addVehicleRow);
+    root.querySelector("[data-open-new-rent]").addEventListener("click", () => {
+      reservationDialog.showModal();
+      void refreshAvailableVehicles();
+    });
+    root.querySelector("[data-close-new-rent]").addEventListener("click", () => {
+      reservationDialog.close();
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) {
+        return;
+      }
+      if (dueAt.value <= pickupAt.value) {
+        dueAt.setCustomValidity("Return time must be after pickup.");
+        form.reportValidity();
+        dueAt.setCustomValidity("");
+        return;
+      }
+
+      const data = new FormData(form);
+      const selectedVehicles = [...vehicleList.querySelectorAll(".staff-reservation-vehicle-row")].map((row) => ({
+        vehicleId: row.querySelector("[data-reservation-vehicle]").value,
+        ratePlanId: row.querySelector("[data-reservation-rate-plan]").value,
+      }));
+      const validatedVehicles = [];
+      const selectedVehicleIds = new Set();
+      for (const selected of selectedVehicles) {
+        const vehicle = state.vehicles.find((item) => item.id === selected.vehicleId);
+        if (
+          !vehicle
+          || selectedVehicleIds.has(selected.vehicleId)
+          || !vehicle.ratePlans.some((plan) => plan.id === selected.ratePlanId)
+        ) {
+          showMessage("Choose an available vehicle and its rate plan for each rental.", true);
+          return;
+        }
+        selectedVehicleIds.add(selected.vehicleId);
+        validatedVehicles.push({ ...selected, name: vehicle.name });
+      }
+
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      const startedRentals = [];
+      const failedRentals = [];
+      try {
+        for (const rental of validatedVehicles) {
+          try {
+            const result = await api.startRental({
+              fullName: String(data.get("fullName")).trim(),
+              phone: String(data.get("phone")).trim(),
+              email: String(data.get("email")).trim(),
+              identityCardNumber: String(data.get("identityCardNumber")).trim(),
+              vehicleId: rental.vehicleId,
+              ratePlanId: rental.ratePlanId,
+              paymentMethod: String(data.get("paymentMethod")),
+              dueAt: dueAt.value,
+            });
+            if (!result.booking || result.booking.id == null) {
+              throw new Error("The backend did not return the started rental.");
+            }
+            startedRentals.push({ id: result.booking.id, name: rental.name });
+          } catch (error) {
+            failedRentals.push({ name: rental.name, message: errorText(error) });
+          }
+        }
+
+        await refreshLiveBookings();
+        await refreshAvailableVehicles();
+        resetVehicleRows();
+        if (failedRentals.length) {
+          const startedSummary = startedRentals.length
+            ? `Started ${startedRentals.length} of ${validatedVehicles.length} rentals (${startedRentals.map((rental) => rental.id).join(", ")}). `
+            : "No rentals were started. ";
+          showMessage(
+            `${startedSummary}Could not rent ${failedRentals.map((rental) => `${rental.name}: ${rental.message}`).join("; ")}`,
+            true,
+          );
+        } else {
+          showMessage(`Started ${startedRentals.length} rentals successfully (${startedRentals.map((rental) => rental.id).join(", ")}).`);
+          for (const fieldName of ["fullName", "phone", "email", "identityCardNumber"]) {
+            form.elements.namedItem(fieldName).value = "";
+          }
+          reservationDialog.close();
+        }
+      } catch (error) {
+        showMessage(errorText(error), true);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    addVehicleRow();
+    void refreshAvailableVehicles();
+  }
+
   function setupBookings() {
     root.querySelector("[data-booking-search]").addEventListener("input", renderBookings);
     root.querySelector("[data-booking-filter]").addEventListener("change", renderBookings);
-    root.querySelector("[data-bookings-table]").addEventListener("click", (event) => {
+    root.querySelector("[data-booking-sort]").addEventListener("change", renderBookings);
+    for (const chip of root.querySelectorAll("[data-booking-status-chip]")) {
+      chip.addEventListener("click", () => {
+        root.querySelector("[data-booking-filter]").value = chip.dataset.bookingStatusChip;
+        renderBookings();
+      });
+    }
+    root.querySelector("[data-bookings-table]").addEventListener("click", async (event) => {
       const button = event.target.closest("[data-booking-action]");
       if (!button) {
         return;
@@ -604,15 +952,46 @@ export function initializeStaffDashboard(rootPath) {
         openBookingDetails(booking);
         return;
       }
-
-      const nextStatus = button.dataset.bookingAction === "confirm" ? "Confirmed" : "Rejected";
-      if (booking.status !== "Pending" || !window.confirm(`${nextStatus} rental ${booking.id}?`)) {
+      if (button.dataset.bookingAction === "pickup") {
+        if (booking.status !== "Confirmed") {
+          showMessage("Only confirmed rentals can be picked up.", true);
+          return;
+        }
+        root.querySelector("[data-pickup-booking]").value = booking.id;
+        root.querySelector("[data-pickup-dialog]").showModal();
+        return;
+      }
+      if (button.dataset.bookingAction === "return") {
+        if (booking.status !== "Active Rental") {
+          showMessage("Only active rentals can be returned.", true);
+          return;
+        }
+        root.querySelector("[data-return-booking]").value = booking.id;
+        updateReturnCustomerSummary();
+        root.querySelector("[data-return-dialog]").showModal();
         return;
       }
 
-      runDemoAction(button, () => {
-        getBooking(booking.id).status = nextStatus;
-      }, `Demo rental ${booking.id} marked ${nextStatus.toLowerCase()}.`);
+      const action = button.dataset.bookingAction;
+      const request = action === "confirm"
+        ? api.confirmBooking
+        : action === "reject"
+          ? api.rejectBooking
+          : null;
+      if (!request || booking.status !== "Pending" || !window.confirm(`${action === "confirm" ? "Confirm" : "Reject"} rental ${booking.id}?`)) {
+        return;
+      }
+
+      button.disabled = true;
+      try {
+        const result = await request(booking.id);
+        await refreshLiveBookings();
+        showMessage(result.message || `Rental ${booking.id} updated.`);
+      } catch (error) {
+        showMessage(errorText(error), true);
+      } finally {
+        button.disabled = false;
+      }
     });
   }
 
@@ -820,31 +1199,150 @@ export function initializeStaffDashboard(rootPath) {
     });
   }
 
-  function setupVehicles() {
-    root.querySelector("[data-vehicle-search]").addEventListener("input", renderVehicles);
-    root.querySelector("[data-vehicle-filter]").addEventListener("change", renderVehicles);
-    root.querySelector("[data-vehicles-table]").addEventListener("click", (event) => {
-      const button = event.target.closest("[data-vehicle-update]");
-      if (!button) {
+  function setupLiveHandover() {
+    const pickupForm = root.querySelector("[data-pickup-form]");
+    const pickupDialog = root.querySelector("[data-pickup-dialog]");
+    root.querySelector("[data-close-pickup-dialog]").addEventListener("click", () => {
+      pickupDialog.close();
+    });
+    pickupForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!pickupForm.reportValidity()) {
+        return;
+      }
+      const bookingId = String(new FormData(pickupForm).get("bookingId"));
+      const booking = state.bookings.find((item) => item.id === bookingId);
+      if (!booking || booking.status !== "Confirmed") {
+        showMessage("Select a confirmed rental before recording pickup.", true);
+        return;
+      }
+      const note = String(new FormData(pickupForm).get("note") || "").trim();
+      const submit = pickupForm.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      try {
+        const result = await api.pickupBooking(booking.id, note);
+        await refreshLiveBookings();
+        pickupForm.reset();
+        showMessage(result.message || `Pickup recorded for rental ${booking.id}.`);
+        pickupDialog.close();
+      } catch (error) {
+        showMessage(errorText(error), true);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    const returnForm = root.querySelector("[data-return-form]");
+    const returnDialog = root.querySelector("[data-return-dialog]");
+    root.querySelector("[data-close-return-dialog]").addEventListener("click", () => {
+      returnDialog.close();
+    });
+    const conditionInput = returnForm.elements.namedItem("condition");
+    const damageDescription = returnForm.elements.namedItem("damageDescription");
+    const damageField = root.querySelector("[data-return-damage-field]");
+    conditionInput.addEventListener("change", () => {
+      const isDamaged = conditionInput.value === "Damaged";
+      damageDescription.required = isDamaged;
+      damageField.hidden = !isDamaged;
+    });
+    returnForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const isDamaged = conditionInput.value === "Damaged";
+      damageDescription.required = isDamaged;
+      damageField.hidden = !isDamaged;
+      if (!returnForm.reportValidity()) {
         return;
       }
 
-      const vehicle = state.vehicles.find((item) => item.id === button.dataset.vehicleUpdate);
-      const select = root.querySelector(`[data-vehicle-status="${CSS.escape(button.dataset.vehicleUpdate)}"]`);
-      if (!vehicle || !select || !VEHICLE_STATUSES.includes(select.value) || select.value === "Rented") {
-        showMessage("That vehicle status cannot be changed here.", true);
+      const data = new FormData(returnForm);
+      const booking = state.bookings.find((item) => item.id === String(data.get("bookingId")));
+      if (!booking || booking.status !== "Active Rental") {
+        showMessage("Only active rentals can be returned.", true);
         return;
       }
-      if (!window.confirm(`Set ${vehicle.name} to ${select.value}?`)) {
-        renderVehicles();
+      const extraCharges = Number(data.get("extraCharges"));
+      if (!Number.isFinite(extraCharges) || extraCharges < 0) {
+        showMessage("Enter a valid non-negative additional charge.", true);
+        return;
+      }
+      const damageNote = isDamaged ? String(data.get("damageDescription")).trim() : "";
+      const method = String(data.get("method") || "");
+      if (extraCharges > 0 && !method) {
+        showMessage("Choose how the additional charge was collected.", true);
+        return;
+      }
+      if (!window.confirm(`Record the return for rental ${booking.id}${extraCharges > 0 ? ` and record $${extraCharges.toFixed(2)} in additional charges` : ""}?`)) {
+        return;
+      }
+
+      const submit = returnForm.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      try {
+        const result = await api.returnBooking(booking.id, {
+          note: damageNote || "Return recorded by staff",
+          damageNote,
+          extraCharges,
+          method,
+        });
+        await refreshLiveBookings();
+        returnForm.reset();
+        damageDescription.required = false;
+        damageField.hidden = true;
+        updateReturnCustomerSummary();
+        const refund = Number(result.depositRefundAmount);
+        showMessage(
+          `Return recorded for ${booking.id}. Deposit refund: $${Number.isFinite(refund) ? refund.toFixed(2) : "0.00"}.`,
+        );
+        returnDialog.close();
+      } catch (error) {
+        showMessage(errorText(error), true);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+
+  function setupVehicles() {
+    root.querySelector("[data-vehicle-search]").addEventListener("input", renderVehicles);
+    root.querySelector("[data-vehicle-filter]").addEventListener("change", renderVehicles);
+    root.querySelector("[data-vehicle-status-search]").addEventListener("input", renderVehicleStatuses);
+    root.querySelector("[data-vehicle-status-filter]").addEventListener("change", renderVehicleStatuses);
+    const statusTable = root.querySelector("[data-vehicle-status-table]");
+    statusTable.addEventListener("change", (event) => {
+      const select = event.target.closest("[data-vehicle-status-select]");
+      if (!select) {
+        return;
+      }
+      const saveButton = select.closest("tr").querySelector("[data-vehicle-status-save]");
+      saveButton.disabled = select.disabled || select.value === select.dataset.currentStatus;
+    });
+    statusTable.addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-vehicle-status-save]");
+      if (!button || button.disabled) {
+        return;
+      }
+      const select = button.closest("tr").querySelector("[data-vehicle-status-select]");
+      const vehicle = state.fleetVehicles.find((item) => item.id === button.dataset.vehicleStatusSave);
+      if (!select || !vehicle || !["available", "maintenance", "damaged", "unavailable"].includes(select.value)) {
+        showMessage("Choose a valid operating status for this vehicle.", true);
         return;
       }
 
       const nextStatus = select.value;
-      runDemoAction(button, () => {
-        saveVehicleStatus(vehicle.id, nextStatus);
-        getVehicle(vehicle.id).status = nextStatus;
-      }, `${vehicle.name} marked ${nextStatus.toLowerCase()} in demo mode.`);
+      button.disabled = true;
+      button.textContent = "Saving…";
+      try {
+        await api.updateVehicleStatus(vehicle.id, nextStatus);
+        await Promise.all([refreshFleetVehicles(), refreshAvailableVehicles()]);
+        showMessage(`${vehicle.name} status updated to ${nextStatus}.`);
+      } catch (error) {
+        showMessage(errorText(error), true);
+        await refreshFleetVehicles();
+      } finally {
+        if (button.isConnected) {
+          button.textContent = "Save";
+        }
+      }
     });
   }
 
@@ -1095,8 +1593,8 @@ export function initializeStaffDashboard(rootPath) {
     });
 
     root.querySelector("[data-logout]").addEventListener("click", () => {
-      if (window.confirm("This demo has no active staff session. Return to the sign-in page?")) {
-        window.sessionStorage.removeItem(DEMO_STAFF_SESSION_KEY);
+      if (window.confirm("Sign out of your staff account?")) {
+        logout();
         window.location.href = `${rootPath}pages/login.html`;
       }
     });
@@ -1105,7 +1603,8 @@ export function initializeStaffDashboard(rootPath) {
   root.querySelector("[data-footer-year]").textContent = String(new Date().getFullYear());
   renderAll();
   setupBookings();
-  setupHandover();
+  setupNewReservation();
+  setupLiveHandover();
   setupVehicles();
   setupDamageReports();
   setupCustomers();
@@ -1113,23 +1612,5 @@ export function initializeStaffDashboard(rootPath) {
   setupPhotoPreview();
   setupNavigation();
   attachImageFallback(root);
-  window.addEventListener("storage", (event) => {
-    if (event.key !== VEHICLE_AVAILABILITY_STORAGE_KEY) {
-      return;
-    }
-    try {
-      const statuses = readVehicleStatuses(state.vehicles);
-      for (const vehicle of state.vehicles) {
-        vehicle.status = statuses.get(vehicle.id);
-      }
-      renderAll();
-      showMessage("Vehicle availability was updated in another dashboard.");
-    } catch (error) {
-      for (const vehicle of state.vehicles) {
-        vehicle.status = "Unavailable";
-      }
-      renderAll();
-      showMessage(`Vehicle availability could not be refreshed. ${errorText(error)}`, true);
-    }
-  });
+  refreshLiveBookings();
 }

@@ -230,6 +230,26 @@
   background: #2563eb;
 }
 
+.manager-api-badge--live {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.manager-api-badge--live > span {
+  background: #16a34a;
+}
+
+.manager-api-badge--error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.manager-api-badge--error > span {
+  background: #dc2626;
+}
+
 .manager-profile-chip {
   display: flex;
   align-items: center;
@@ -749,6 +769,13 @@
   padding: 0.9rem;
 }
 
+.manager-table-toolbar__search-controls {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.7rem;
+}
+
 .manager-search {
   display: flex;
   min-width: min(270px, 100%);
@@ -759,6 +786,10 @@
   border: 1px solid #e2e8f0;
   border-radius: 0.58rem;
   color: #94a3b8;
+}
+
+.manager-table-toolbar__search-controls .manager-search {
+  flex: 1;
 }
 
 .manager-search:focus-within,
@@ -840,6 +871,21 @@
   margin-top: 0.18rem;
   color: #94a3b8;
   font-size: 0.64rem;
+}
+
+.manager-vehicle-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.manager-vehicle-cell img {
+  width: 3rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  border-radius: 0.45rem;
+  object-fit: cover;
+  background: #f1f5f9;
   font-weight: 450;
 }
 
@@ -916,6 +962,16 @@
 
 .manager-small-button:hover {
   background: #dbeafe;
+}
+
+.manager-small-button--danger {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.manager-small-button--danger:hover {
+  background: #fee2e2;
 }
 
 .visually-hidden {
@@ -1146,6 +1202,111 @@
   backdrop-filter: blur(2px);
 }
 
+.manager-confirm-dialog {
+  width: min(460px, calc(100% - 2rem));
+  padding: clamp(1.25rem, 4vw, 1.75rem);
+}
+
+.manager-confirm-dialog__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.manager-confirm-dialog__icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  place-items: center;
+  border: 1px solid #fecdd3;
+  border-radius: 14px;
+  background: #fff1f2;
+  color: #be123c;
+  font-size: 1.05rem;
+}
+
+.manager-confirm-dialog__heading h2 {
+  margin: 0.15rem 0 0;
+  color: #0f172a;
+  font-size: 1.15rem;
+}
+
+.manager-confirm-dialog__description {
+  margin: 1.25rem 0 0.8rem;
+  color: #334155;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.manager-confirm-dialog__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.7rem;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.manager-confirm-dialog__note > i {
+  margin-top: 0.12rem;
+  color: #2563eb;
+}
+
+.manager-confirm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 1.35rem;
+}
+
+.manager-confirm-dialog__cancel,
+.manager-confirm-dialog__remove {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.manager-confirm-dialog__cancel {
+  border-color: #dbe2ea;
+  background: #fff;
+  color: #475569;
+}
+
+.manager-confirm-dialog__cancel:hover {
+  background: #f8fafc;
+}
+
+.manager-confirm-dialog__remove {
+  background: #b91c1c;
+  color: #fff;
+}
+
+.manager-confirm-dialog__remove:hover {
+  background: #991b1b;
+}
+
+.manager-confirm-dialog__cancel:focus-visible,
+.manager-confirm-dialog__remove:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
 .manager-dialog__top {
   display: flex;
   align-items: flex-start;
@@ -1173,6 +1334,17 @@
 
 .manager-dialog__top form {
   margin: 0;
+}
+
+@media (max-width: 480px) {
+  .manager-confirm-dialog__actions {
+    flex-direction: column-reverse;
+  }
+
+  .manager-confirm-dialog__cancel,
+  .manager-confirm-dialog__remove {
+    width: 100%;
+  }
 }
 
 .manager-customer-history__contact {
@@ -1335,7 +1507,7 @@
     flex-wrap: wrap;
   }
 
-  .manager-search {
+  .manager-table-toolbar__search-controls {
     flex-basis: 100%;
   }
 }
@@ -1465,6 +1637,11 @@
   }
 
   .manager-table-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .manager-table-toolbar__search-controls {
     align-items: stretch;
     flex-direction: column;
   }

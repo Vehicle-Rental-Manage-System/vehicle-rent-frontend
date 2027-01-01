@@ -1,6 +1,10 @@
 // Shared API client for the Ridewise frontend.
-// Override this value when the backend is hosted on another machine/server.
-export const API_BASE_URL = window.RIDEWISE_API_URL || "http://172.16.1.16:5000/api";
+// Set window.RIDEWISE_API_URL before loading the frontend to use another backend.
+const defaultApiHost = window.location.hostname || "localhost";
+export const API_BASE_URL = window.RIDEWISE_API_URL || `http://${defaultApiHost}:5000/api`;
+export function apiMediaUrl(path) {
+  return path ? new URL(path, API_BASE_URL).href : "";
+}
 const TOKEN_KEY = "ridewise_access_token";
 const USER_KEY = "ridewise_current_user";
 
@@ -38,8 +42,35 @@ export async function loginWithApi(email, password) {
 export const api = {
   health: () => apiRequest("/health"),
   bookings: () => apiRequest("/bookings"),
+  startRental: data => apiRequest("/bookings", { method: "POST", body: JSON.stringify(data) }),
   booking: id => apiRequest(`/bookings/${encodeURIComponent(id)}`),
+  availableVehicles: (pickupAt, dueAt) => {
+    const query = new URLSearchParams({ pickupAt, dueAt });
+    return apiRequest(`/vehicles/available?${query}`);
+  },
+  vehicles: () => apiRequest("/vehicles"),
+  updateVehicleStatus: (id, status) => apiRequest(`/vehicles/${encodeURIComponent(id)}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  }),
+  updateVehicle: (id, data) => apiRequest(`/vehicles/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  }),
+  deleteVehicle: id => apiRequest(`/vehicles/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  createVehicle: data => apiRequest("/vehicles", { method: "POST", body: JSON.stringify(data) }),
   managerSummary: () => apiRequest("/reports/summary"),
+  payments: () => apiRequest("/payments"),
+  staff: () => apiRequest("/staff"),
+  createStaff: data => apiRequest("/staff", { method: "POST", body: JSON.stringify(data) }),
+  setStaffActive: (id, isActive) => apiRequest(`/staff/${encodeURIComponent(id)}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ isActive }),
+  }),
+  confirmBooking: id => apiRequest(`/bookings/${encodeURIComponent(id)}/confirm`, { method: "POST" }),
+  rejectBooking: id => apiRequest(`/bookings/${encodeURIComponent(id)}/reject`, { method: "POST" }),
+  pickupBooking: (id, note) => apiRequest(`/bookings/${encodeURIComponent(id)}/pickup`, { method: "POST", body: JSON.stringify({ note }) }),
   recordPayment: (bookingId, data) => apiRequest(`/bookings/${encodeURIComponent(bookingId)}/payments`, { method: "POST", body: JSON.stringify(data) }),
-  returnBooking: (bookingId, note) => apiRequest(`/bookings/${encodeURIComponent(bookingId)}/return`, { method: "POST", body: JSON.stringify({ note }) }),
+  voidPayment: (id, reason) => apiRequest(`/payments/${encodeURIComponent(id)}/void`, { method: "POST", body: JSON.stringify({ reason }) }),
+  returnBooking: (bookingId, data = {}) => apiRequest(`/bookings/${encodeURIComponent(bookingId)}/return`, { method: "POST", body: JSON.stringify(data) }),
 };

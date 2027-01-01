@@ -240,7 +240,7 @@
   gap: 1rem;
 }
 
-.demo-mode-badge {
+.live-mode-badge {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -253,7 +253,7 @@
   font-weight: 700;
 }
 
-.demo-mode-badge > span {
+.live-mode-badge > span {
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -384,7 +384,7 @@
   padding: 1.5rem clamp(1.25rem, 3vw, 2.8rem) 1.5rem;
 }
 
-.staff-demo-banner,
+.staff-live-banner,
 .staff-error-banner {
   display: flex;
   align-items: flex-start;
@@ -398,7 +398,7 @@
   font-size: 0.78rem;
 }
 
-.staff-demo-banner > i,
+.staff-live-banner > i,
 .staff-error-banner > i {
   margin-top: 0.1rem;
 }
@@ -473,6 +473,22 @@
   margin: 0.25rem 0 0;
   color: #64748b;
   font-size: 0.85rem;
+}
+
+.staff-booking-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.staff-booking-title-line {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.staff-add-rental-button {
+  white-space: nowrap;
 }
 
 .staff-overline {
@@ -688,9 +704,10 @@
 
 .staff-table-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   padding: 1rem;
 }
 
@@ -705,6 +722,87 @@
   border-radius: 0.6rem;
   background: #fff;
   color: #94a3b8;
+}
+
+.staff-table-toolbar > .staff-search {
+  flex: 1 1 220px;
+  min-width: min(250px, 100%);
+  max-width: 300px;
+}
+
+.staff-booking-status-tabs {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.staff-booking-status-tabs button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 0.69rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.staff-booking-status-tabs button:hover {
+  background: #f8fafc;
+}
+
+.staff-booking-status-tabs button:focus-visible {
+  outline: 3px solid rgb(37 99 235 / 18%);
+  outline-offset: 1px;
+}
+
+.staff-booking-status-tabs button.is-active {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #fff;
+}
+
+.staff-booking-status-tabs button > span {
+  min-width: 1.2rem;
+  padding: 0.08rem 0.3rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  text-align: center;
+  font-size: 0.66rem;
+}
+
+.staff-booking-status-tabs button.is-active > span {
+  background: rgb(255 255 255 / 20%);
+  color: #fff;
+}
+
+.staff-booking-toolbar-filters {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.staff-booking-sort select {
+  width: 185px;
+  max-width: 185px;
+  padding-right: 1.5rem;
+  padding-left: 0.55rem;
+}
+
+.staff-booking-toolbar-filters > .staff-filter:last-child select {
+  max-width: 132px;
+  padding-right: 1.5rem;
+  padding-left: 0.55rem;
 }
 
 .staff-search:focus-within,
@@ -889,6 +987,18 @@
   color: #b91c1c;
 }
 
+.staff-small-button--return {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #fff;
+}
+
+.staff-small-button--return:hover {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+  color: #fff;
+}
+
 .staff-small-button:disabled,
 .staff-primary-button:disabled,
 .staff-secondary-button:disabled {
@@ -933,6 +1043,72 @@
 .staff-form-grid--damage {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
+}
+
+.staff-reservation-vehicles,
+.staff-add-reservation-vehicle,
+.staff-reservation-availability,
+.staff-reservation-payment {
+  grid-column: 1 / -1;
+}
+
+.staff-reservation-vehicles {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.staff-reservation-vehicle-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 1rem;
+  padding: 0.85rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  background: #f8fafc;
+}
+
+.staff-reservation-vehicle-row .staff-small-button {
+  min-height: 40px;
+}
+
+.staff-add-reservation-vehicle {
+  justify-self: start;
+}
+
+.staff-new-rent-dialog,
+.staff-return-dialog,
+.staff-pickup-dialog {
+  width: min(760px, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.25rem;
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  background: #fff;
+  color: inherit;
+  box-shadow: 0 24px 60px rgb(15 23 42 / 22%);
+}
+
+.staff-return-dialog,
+.staff-pickup-dialog {
+  width: min(680px, calc(100% - 2rem));
+}
+
+.staff-return-dialog .staff-section-heading {
+  align-items: flex-start;
+}
+
+.staff-return-form-grid .staff-return-damage-field {
+  grid-column: 1 / -1;
+}
+
+.staff-new-rent-dialog::backdrop,
+.staff-return-dialog::backdrop,
+.staff-pickup-dialog::backdrop {
+  background: rgb(15 23 42 / 58%);
+  backdrop-filter: blur(2px);
 }
 
 .staff-damage-side {
@@ -1489,6 +1665,14 @@
 }
 
 @media (max-width: 520px) {
+  .staff-new-rent-dialog,
+  .staff-return-dialog,
+  .staff-pickup-dialog {
+    width: calc(100% - 1rem);
+    max-height: calc(100dvh - 1rem);
+    padding: 0.9rem;
+  }
+
   .staff-topbar__eyebrow {
     display: none;
   }
@@ -1497,7 +1681,7 @@
     font-size: 1.05rem;
   }
 
-  .demo-mode-badge {
+  .live-mode-badge {
     padding: 0.35rem 0.5rem;
     font-size: 0.64rem;
   }
@@ -1520,6 +1704,11 @@
   .staff-welcome {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .staff-booking-heading-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .staff-welcome .staff-primary-button {
@@ -1553,6 +1742,21 @@
     padding: 0.8rem;
   }
 
+  .staff-table-toolbar > .staff-search {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .staff-booking-toolbar-filters {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .staff-booking-toolbar-filters > .staff-filter {
+    flex: 1;
+    min-width: 0;
+  }
+
   .staff-search {
     min-width: 0;
   }
@@ -1568,6 +1772,10 @@
 
   .staff-form-panel {
     padding: 0.95rem;
+  }
+
+  .staff-reservation-vehicle-row {
+    grid-template-columns: 1fr;
   }
 
   .staff-handover-dates--summary > div {

@@ -707,10 +707,10 @@ export function initializeStaffDashboard(rootPath) {
   async function refreshLiveBookings() {
     try {
       const result = await api.bookings();
-      if (!Array.isArray(result.bookings)) {
+      if (!Array.isArray(result)) {
         throw new Error("The backend returned an invalid rentals response.");
       }
-      state.bookings = result.bookings.map(mapApiBooking);
+      state.bookings = result.map(mapApiBooking);
       errorBanner.hidden = true;
       errorBanner.textContent = "";
     } catch (error) {
@@ -726,13 +726,13 @@ export function initializeStaffDashboard(rootPath) {
     const requestSequence = ++fleetRequestSequence;
     try {
       const result = await api.vehicles();
-      if (!Array.isArray(result.vehicles)) {
+      if (!Array.isArray(result)) {
         throw new Error("The backend returned an invalid vehicle inventory response.");
       }
       if (requestSequence !== fleetRequestSequence) {
         return;
       }
-      state.fleetVehicles = result.vehicles.map(mapApiVehicle);
+      state.fleetVehicles = result.map(mapApiVehicle);
       state.fleetVehicleLoadError = "";
     } catch (error) {
       if (requestSequence !== fleetRequestSequence) {
@@ -766,13 +766,13 @@ export function initializeStaffDashboard(rootPath) {
     renderReservationVehicleOptions();
     try {
       const result = await api.availableVehicles(pickupAt, dueAt);
-      if (!Array.isArray(result.vehicles)) {
+      if (!Array.isArray(result)) {
         throw new Error("The backend returned an invalid vehicle response.");
       }
       if (requestSequence !== vehicleRequestSequence) {
         return;
       }
-      state.vehicles = result.vehicles.map(mapApiVehicle);
+      state.vehicles = result.map(mapApiVehicle);
       state.vehicleAvailabilityLoading = false;
       state.vehicleLoadError = "";
     } catch (error) {

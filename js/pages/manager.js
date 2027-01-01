@@ -602,19 +602,19 @@ export function initializeManagerDashboard() {
         api.vehicles(),
       ]);
       if (
-        !Array.isArray(bookingResult.bookings)
-        || !Array.isArray(paymentResult.payments)
-        || !summaryResult.summary
-        || !Array.isArray(staffResult.staff)
-        || !Array.isArray(vehicleResult.vehicles)
+        !Array.isArray(bookingResult)
+        || !Array.isArray(paymentResult)
+        || !summaryResult
+        || !Array.isArray(staffResult)
+        || !Array.isArray(vehicleResult)
       ) {
         throw new Error("The backend returned an invalid manager dashboard response.");
       }
-      state.reservations = bookingResult.bookings.map(mapApiBooking);
-      state.payments = paymentResult.payments.map(mapApiPayment);
-      state.staff = staffResult.staff.map(mapApiStaff);
-      state.vehicles = vehicleResult.vehicles.map(mapApiVehicle);
-      liveSummary = summaryResult.summary;
+      state.reservations = bookingResult.map(mapApiBooking);
+      state.payments = paymentResult.map(mapApiPayment);
+      state.staff = staffResult.map(mapApiStaff);
+      state.vehicles = vehicleResult.map(mapApiVehicle);
+      liveSummary = summaryResult;
       renderAll();
       const statusBadge = root.querySelector("[data-manager-api-status]");
       statusBadge.className = "manager-api-badge manager-api-badge--live";

@@ -1165,10 +1165,11 @@ export function initializeManagerDashboard() {
     submit.disabled = true;
     try {
       const result = await api.createStaff({
-        fullName: String(data.get("name")).trim(),
+        full_name: String(data.get("name")).trim(),
         email,
         phone: String(data.get("phone")).trim(),
         password,
+        role: "staff",
       });
       await refreshLiveData();
       form.reset();

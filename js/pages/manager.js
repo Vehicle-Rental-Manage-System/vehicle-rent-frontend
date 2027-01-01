@@ -4,6 +4,7 @@ import { mapApiBooking, mapApiPayment, mapApiStaff, mapApiVehicle } from "../ser
 
 const STORAGE_KEY = "ridewise-manager-dashboard-demo-v1";
 const STAFF_DASHBOARD_STORAGE_KEY = "ridewise-staff-dashboard-demo-v1";
+const LOCAL_STAFF_STORAGE_KEY = "ridewise-manager-local-staff-v1";
 const PAGE_TITLES = {
   overview: "Overview",
   analytics: "Analytics & reports",
@@ -210,6 +211,31 @@ export function initializeManagerDashboard() {
       showMessage(`Could not save this demo change in this browser. ${error instanceof Error ? error.message : String(error)}`, true);
       return false;
     }
+  }
+
+  function readLocalStaff() {
+    try {
+      const raw = window.localStorage.getItem(LOCAL_STAFF_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fall back to the built-in demo accounts.
+    }
+    return createManagerDemoData().staff;
+  }
+
+  function saveLocalStaff(staff) {
+    window.localStorage.setItem(LOCAL_STAFF_STORAGE_KEY, JSON.stringify(staff));
+  }
+
+  function isApiConnectionError(error) {
+    return error instanceof Error
+      && (error.message.includes("Cannot connect to the backend")
+        || error.message.includes("Failed to fetch"));
   }
 
   function parseHandoverBookings(raw) {
@@ -624,7 +650,7 @@ export function initializeManagerDashboard() {
     } catch (error) {
       state.reservations = [];
       state.payments = [];
-      state.staff = [];
+      state.staff = readLocalStaff();
       state.vehicles = [];
       liveSummary = null;
       renderAll();
@@ -1004,7 +1030,21 @@ export function initializeManagerDashboard() {
       await refreshLiveData();
       showMessage(result.message || `Staff account ${nextStatus.toLowerCase()}.`);
     } catch (error) {
-      showMessage(error instanceof Error ? error.message : "Could not update this staff account.", true);
+      if (isApiConnectionError(error)) {
+        const localStaff = readLocalStaff();
+        const localMember = localStaff.find((item) => item.id === member.id);
+        if (localMember) {
+          localMember.status = nextStatus;
+          saveLocalStaff(localStaff);
+          state.staff = localStaff;
+          renderStaff();
+          showMessage(`Staff account ${nextStatus.toLowerCase()} in local demo mode.`);
+        } else {
+          showMessage("This account is not available in local demo mode.", true);
+        }
+      } else {
+        showMessage(error instanceof Error ? error.message : "Could not update this staff account.", true);
+      }
     } finally {
       button.disabled = false;
     }
@@ -1125,17 +1165,42 @@ export function initializeManagerDashboard() {
     submit.disabled = true;
     try {
       const result = await api.createStaff({
-        fullName: String(data.get("name")).trim(),
+        full_name: String(data.get("name")).trim(),
         email,
         phone: String(data.get("phone")).trim(),
         password,
+        role: "staff",
       });
       await refreshLiveData();
       form.reset();
       document.getElementById("staff-dialog").close();
       showMessage(result.message || "Staff account created. Share the initial password securely.");
     } catch (error) {
-      showMessage(error instanceof Error ? error.message : String(error), true);
+      if (isApiConnectionError(error)) {
+        const localStaff = readLocalStaff();
+        const email = String(data.get("email")).trim().toLowerCase();
+        if (localStaff.some((member) => member.email.toLowerCase() === email)) {
+          showMessage("An account with that email already exists in local demo mode.", true);
+        } else {
+          localStaff.push({
+            id: `LOCAL-ST-${Date.now()}`,
+            name: String(data.get("name")).trim(),
+            email,
+            phone: String(data.get("phone")).trim(),
+            role: "Staff",
+            status: "Active",
+            activity: "Just now",
+          });
+          saveLocalStaff(localStaff);
+          state.staff = localStaff;
+          renderStaff();
+          form.reset();
+          document.getElementById("staff-dialog").close();
+          showMessage("Staff account created in local demo mode.");
+        }
+      } else {
+        showMessage(error instanceof Error ? error.message : String(error), true);
+      }
     } finally {
       submit.disabled = false;
     }

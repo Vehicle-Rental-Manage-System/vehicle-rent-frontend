@@ -112,6 +112,7 @@ export function initializeManagerDashboard() {
   let handoverBookings = [];
   let liveSummary = null;
   let editingVehicleId = null;
+  let showActiveRentals = true;
   let showCompletedRentals = false;
 
   function showMessage(message, isError = false) {
@@ -122,22 +123,6 @@ export function initializeManagerDashboard() {
     toastTimeout = window.setTimeout(() => {
       toast.hidden = true;
     }, 5000);
-  }
-
-  function confirmVehicleRemoval(vehicleName) {
-    const dialog = root.querySelector("[data-vehicle-delete-dialog]");
-    if (!(dialog instanceof HTMLDialogElement)) {
-      throw new Error("The vehicle removal dialog is missing.");
-    }
-
-    dialog.querySelector("[data-vehicle-delete-name]").textContent = vehicleName;
-    dialog.returnValue = "";
-    return new Promise((resolve) => {
-      dialog.addEventListener("close", () => {
-        resolve(dialog.returnValue === "confirm");
-      }, { once: true });
-      dialog.showModal();
-    });
   }
 
   function resetVehicleForm() {
@@ -400,21 +385,40 @@ export function initializeManagerDashboard() {
     if (completedBookings.length === 0) {
       showCompletedRentals = false;
     }
-    const bookings = showCompletedRentals
-      ? [...activeBookings, ...completedBookings]
-      : activeBookings;
+    const searchQuery = root.querySelector("[data-handover-search]").value.trim().toLowerCase();
+    const visibleBookings = [
+      ...(showActiveRentals ? activeBookings : []),
+      ...(showCompletedRentals ? completedBookings : []),
+    ];
+    const bookings = searchQuery
+      ? visibleBookings.filter((booking) => [
+        booking.customer.name,
+        booking.vehicleName,
+        booking.customer.phone,
+        booking.pickupLocation,
+        booking.id,
+      ].some((value) => String(value ?? "").toLowerCase().includes(searchQuery)))
+      : visibleBookings;
     const container = root.querySelector("[data-handover-alerts]");
-    const toggle = root.querySelector("[data-toggle-completed-rentals]");
-    toggle.hidden = completedBookings.length === 0;
-    toggle.textContent = showCompletedRentals ? "Hide completed rentals" : "Show completed rentals";
-    toggle.setAttribute("aria-expanded", String(showCompletedRentals));
-    root.querySelector("[data-handover-title]").textContent =
-      showCompletedRentals ? "Active & completed rentals" : "Active rentals";
-    root.querySelector("[data-handover-alert-count]").textContent = showCompletedRentals
-      ? `${activeBookings.length} active · ${completedBookings.length} completed rental${completedBookings.length === 1 ? "" : "s"}`
-      : `${activeBookings.length} active rental${activeBookings.length === 1 ? "" : "s"}${completedBookings.length ? ` · ${completedBookings.length} completed hidden` : ""}`;
-    container.innerHTML = bookings.length
-      ? bookings.map((booking) => `
+    const activeToggle = root.querySelector("[data-toggle-active-rentals]");
+    activeToggle.textContent = showActiveRentals ? "Hide active rentals" : "Show active rentals";
+    activeToggle.setAttribute("aria-expanded", String(showActiveRentals));
+    const completedToggle = root.querySelector("[data-toggle-completed-rentals]");
+    completedToggle.hidden = completedBookings.length === 0;
+    completedToggle.textContent = showCompletedRentals ? "Hide completed rentals" : "Show completed rentals";
+    completedToggle.setAttribute("aria-expanded", String(showCompletedRentals));
+    root.querySelector("[data-handover-title]").textContent = showActiveRentals
+      ? showCompletedRentals ? "Active & completed rentals" : "Active rentals"
+      : showCompletedRentals ? "Completed rentals" : "Active & completed rentals";
+    const countParts = [
+      `${activeBookings.length} active rental${activeBookings.length === 1 ? "" : "s"}${showActiveRentals ? "" : " hidden"}`,
+    ];
+    if (completedBookings.length) {
+      countParts.push(`${completedBookings.length} completed rental${completedBookings.length === 1 ? "" : "s"}${showCompletedRentals ? "" : " hidden"}`);
+    }
+    root.querySelector("[data-handover-alert-count]").textContent = countParts.join(" · ");
+    if (bookings.length) {
+      container.innerHTML = bookings.map((booking) => `
         <article class="manager-handover-alert">
           <div><strong>${escapeHTML(booking.status)} · ${escapeHTML(booking.id)}</strong><small>${escapeHTML(booking.customer.name)} · ${escapeHTML(booking.vehicleName)}</small></div>
           <dl>
@@ -426,9 +430,20 @@ export function initializeManagerDashboard() {
             <div><dt>Quoted total</dt><dd>$${Number(booking.amount).toFixed(2)}</dd></div>
           </dl>
         </article>`).join("")
-      : completedBookings.length && !showCompletedRentals
-        ? '<div class="manager-handover-empty">There are no active rentals. Select “Show completed rentals” to view past rentals.</div>'
-        : '<div class="manager-handover-empty">There are no active or completed rentals to display.</div>';
+      return;
+    }
+
+    let emptyMessage = "There are no active or completed rentals to display.";
+    if (searchQuery) {
+      emptyMessage = "No matching rentals found. Try another search or show hidden rental types.";
+    } else if (!showActiveRentals && !showCompletedRentals && (activeBookings.length || completedBookings.length)) {
+      emptyMessage = "Active and completed rentals are hidden. Use the controls above to show rentals.";
+    } else if (completedBookings.length && !showCompletedRentals && showActiveRentals) {
+      emptyMessage = "There are no active rentals. Select “Show completed rentals” to view past rentals.";
+    } else if (activeBookings.length && !showActiveRentals && showCompletedRentals) {
+      emptyMessage = "There are no completed rentals. Select “Show active rentals” to view active rentals.";
+    }
+    container.innerHTML = `<div class="manager-handover-empty">${emptyMessage}</div>`;
   }
 
   function exportHandoverCsv() {
@@ -561,7 +576,7 @@ export function initializeManagerDashboard() {
           <td>${ratePlan ? `$${ratePlan.pricePerDay.toFixed(2)}` : "—"}</td>
           <td>${ratePlan ? `$${ratePlan.deposit.toFixed(2)}` : "—"}</td>
           <td><span class="manager-status manager-status--${statusClass(vehicle.status)}">${escapeHTML(vehicle.status)}</span></td>
-          <td><div class="manager-row-control"><button class="manager-small-button" type="button" data-edit-vehicle="${escapeHTML(vehicle.id)}">Edit</button><button class="manager-small-button manager-small-button--danger" type="button" data-delete-vehicle="${escapeHTML(vehicle.id)}">Delete</button></div></td>
+          <td><div class="manager-row-control"><button class="manager-small-button" type="button" data-edit-vehicle="${escapeHTML(vehicle.id)}">Edit</button></div></td>
         </tr>`;
     }).join("");
   }
@@ -891,14 +906,6 @@ export function initializeManagerDashboard() {
     });
   });
 
-  const vehicleDeleteDialog = root.querySelector("[data-vehicle-delete-dialog]");
-  vehicleDeleteDialog.querySelector("[data-cancel-vehicle-delete]").addEventListener("click", () => {
-    vehicleDeleteDialog.close("cancel");
-  });
-  vehicleDeleteDialog.querySelector("[data-confirm-vehicle-delete]").addEventListener("click", () => {
-    vehicleDeleteDialog.close("confirm");
-  });
-
   for (const input of root.querySelectorAll("[data-manager-search], [data-manager-filter]")) {
     input.addEventListener(input.matches("[type='search']") ? "input" : "change", () => {
       const section = input.dataset.managerSearch || input.dataset.managerFilter;
@@ -916,7 +923,7 @@ export function initializeManagerDashboard() {
     });
   }
 
-  root.querySelector('[data-manager-table="vehicles"]').addEventListener("click", async (event) => {
+  root.querySelector('[data-manager-table="vehicles"]').addEventListener("click", (event) => {
     const editButton = event.target.closest("[data-edit-vehicle]");
     if (editButton) {
       const vehicleToEdit = state.vehicles.find((item) => item.id === editButton.dataset.editVehicle);
@@ -925,36 +932,6 @@ export function initializeManagerDashboard() {
         return;
       }
       openVehicleEditor(vehicleToEdit);
-      return;
-    }
-
-    const button = event.target.closest("[data-delete-vehicle]");
-    if (!button || button.disabled) {
-      return;
-    }
-
-    const vehicle = state.vehicles.find((item) => item.id === button.dataset.deleteVehicle);
-    if (!vehicle) {
-      showMessage("That vehicle is no longer in the active fleet.", true);
-      return;
-    }
-    if (!(await confirmVehicleRemoval(vehicle.name))) {
-      return;
-    }
-
-    button.disabled = true;
-    button.textContent = "Removing…";
-    try {
-      const result = await api.deleteVehicle(vehicle.id);
-      await refreshLiveData();
-      showMessage(result.message || `${vehicle.name} removed from the active fleet.`);
-    } catch (error) {
-      showMessage(error instanceof Error ? error.message : "The vehicle could not be removed.", true);
-    } finally {
-      if (button.isConnected) {
-        button.disabled = false;
-        button.textContent = "Delete";
-      }
     }
   });
 
@@ -1291,6 +1268,12 @@ export function initializeManagerDashboard() {
     showCompletedRentals = !showCompletedRentals;
     renderHandoverAlerts();
   });
+
+  root.querySelector("[data-toggle-active-rentals]").addEventListener("click", () => {
+    showActiveRentals = !showActiveRentals;
+    renderHandoverAlerts();
+  });
+  root.querySelector("[data-handover-search]").addEventListener("input", renderHandoverAlerts);
 
   for (const button of root.querySelectorAll("[data-manager-action]")) {
     button.addEventListener("click", async () => {

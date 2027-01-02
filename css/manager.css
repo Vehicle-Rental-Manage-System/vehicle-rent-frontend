@@ -512,6 +512,17 @@
   align-items: center;
 }
 
+.manager-handover-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.manager-handover-search {
+  width: 100%;
+  margin-bottom: 0.8rem;
+}
+
 .manager-handover-warning {
   margin: 0.8rem 0;
   color: #b45309;
@@ -1633,6 +1644,10 @@
 
   .manager-handover-panel .manager-panel-heading {
     align-items: stretch;
+    flex-direction: column;
+  }
+
+  .manager-handover-toggles {
     flex-direction: column;
   }
 

@@ -142,7 +142,6 @@ export const api = {
     method: "PATCH",
     body: JSON.stringify(data),
   }),
-  deleteVehicle: id => apiRequest(`/vehicles/${encodeURIComponent(id)}`, { method: "DELETE" }),
   createVehicle: data => apiRequest("/vehicles", { method: "POST", body: JSON.stringify(data) }),
   managerSummary: () => apiRequest("/reports/summary").then(parseManagerSummaryResponse),
   payments: () => apiCollection("/payments", "payments"),

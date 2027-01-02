@@ -135,10 +135,19 @@
               <div>
                 <h3 data-handover-title>Active rentals</h3><small data-handover-alert-count>Loading live rentals…</small>
               </div>
-              <button class="manager-button manager-button--secondary" type="button" data-toggle-completed-rentals
-                aria-expanded="false" aria-controls="manager-handover-alerts" hidden>Show completed rentals</button>
+              <div class="manager-handover-toggles">
+                <button class="manager-button manager-button--secondary" type="button" data-toggle-active-rentals
+                  aria-expanded="true" aria-controls="manager-handover-alerts">Hide active rentals</button>
+                <button class="manager-button manager-button--secondary" type="button" data-toggle-completed-rentals
+                  aria-expanded="false" aria-controls="manager-handover-alerts" hidden>Show completed rentals</button>
+              </div>
             </div>
             <p class="manager-handover-warning">Handover status is reflected in the live rental record.</p>
+            <label class="manager-search manager-handover-search">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <input type="search" placeholder="Search customer, vehicle, phone, plate, or rental ID"
+                aria-label="Search active and completed rentals" data-handover-search>
+            </label>
             <div class="manager-handover-alerts" id="manager-handover-alerts" data-handover-alerts></div>
           </article>
         </section>
@@ -593,26 +602,6 @@
       <div data-customer-history-details></div>
     </dialog>
 
-    <dialog class="manager-dialog manager-confirm-dialog" data-vehicle-delete-dialog
-      aria-labelledby="vehicle-delete-title" aria-describedby="vehicle-delete-description">
-      <div class="manager-confirm-dialog__heading">
-        <span class="manager-confirm-dialog__icon" aria-hidden="true"><i class="fa-solid fa-trash-can"></i></span>
-        <div><span class="manager-overline">FLEET MANAGEMENT</span>
-          <h2 id="vehicle-delete-title">Remove this vehicle?</h2>
-        </div>
-      </div>
-      <p class="manager-confirm-dialog__description" id="vehicle-delete-description"><strong
-          data-vehicle-delete-name></strong> will be removed from the active fleet.</p>
-      <div class="manager-confirm-dialog__note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>Vehicles
-          with rental, maintenance, or inspection history are archived to preserve their records. Vehicles with a
-          pending, confirmed, active, or overdue rental cannot be removed.</span></div>
-      <div class="manager-confirm-dialog__actions">
-        <button class="manager-confirm-dialog__cancel" type="button" data-cancel-vehicle-delete autofocus>Keep
-          vehicle</button>
-        <button class="manager-confirm-dialog__remove" type="button" data-confirm-vehicle-delete><i
-            class="fa-solid fa-trash-can" aria-hidden="true"></i> Remove from fleet</button>
-      </div>
-    </dialog>
   </div>
   <script type="module" src="../../js/main.js"></script>
 </body>
